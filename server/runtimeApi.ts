@@ -23,20 +23,23 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body))
 }
 
-// GET /api/runtime -> most recent documents from the 'runtime' collection
+// GET /api/runtime            -> most recent documents from the 'runtime' collection
+// GET /api/runtime/ST-01      -> the document whose _id is the station id (0 or 1 item)
 export async function handleRuntimeRequest(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'GET') {
     send(res, 405, { error: 'Method not allowed' })
     return
   }
   try {
-    const docs = await getClient()
-      .db(MONGO_DB)
-      .collection(RUNTIME_COLLECTION)
-      .find({})
-      .sort({ last_ping: -1 })
-      .limit(MAX_RECORDS)
-      .toArray()
+    const collection = getClient().db(MONGO_DB).collection(RUNTIME_COLLECTION)
+    // The middleware mount point (/api/runtime) is already stripped from req.url.
+    const pathname = new URL(req.url ?? '', 'http://localhost').pathname
+    const segment = pathname.replace(/^\/+/, '')
+    const id = segment === '' ? null : decodeURIComponent(segment)
+    const docs =
+      id !== null
+        ? await collection.find({ _id: id as never }).limit(1).toArray()
+        : await collection.find({}).sort({ last_ping: -1 }).limit(MAX_RECORDS).toArray()
     send(res, 200, { records: docs })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

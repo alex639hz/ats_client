@@ -5,6 +5,14 @@
     "version": "0.2.0",
     "configurations": [
         {
+            // Debugs React/browser code (src/**). Requires the dev server to be running.
+            "name": "Debug client (Edge)",
+            "type": "msedge",
+            "request": "launch",
+            "url": "http://localhost:5173",
+            "webRoot": "${workspaceFolder}"
+        },
+        {
             "name": "npm run dev",
             "type": "node-terminal",
             "request": "launch",
@@ -22,6 +30,14 @@
             "outFiles": [
                 "${workspaceFolder}/**/*.js"
             ]
+        }
+    ],
+    "compounds": [
+        {
+            // Starts Vite (server/** breakpoints) and Edge (src/** breakpoints) together.
+            "name": "Dev: server + client",
+            "configurations": ["npm run dev", "Debug client (Edge)"],
+            "stopAll": true
         }
     ]
 }

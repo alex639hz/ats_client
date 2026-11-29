@@ -7,11 +7,13 @@ export interface RuntimeRecord {
 }
 
 // A station counts as alive if its last heartbeat is newer than this.
-export const ALIVE_WINDOW_MS = 30_000
+export const ALIVE_WINDOW_MS = 5_000
 
-export function isAlive(record: RuntimeRecord, now = Date.now()): boolean {
+export function isAlive(record: RuntimeRecord): boolean {
   const ping = Date.parse(record.last_ping)
-  return !Number.isNaN(ping) && now - ping <= ALIVE_WINDOW_MS
+  const now = (new Date()).getTime()
+  const deltaT = now - ping
+  return !Number.isNaN(ping) && deltaT <= ALIVE_WINDOW_MS
 }
 
 export async function fetchRuntimeRecords(): Promise<RuntimeRecord[]> {
@@ -23,4 +25,16 @@ export async function fetchRuntimeRecords(): Promise<RuntimeRecord[]> {
     throw new Error(body?.error ?? `HTTP ${res.status}`)
   }
   return body.records
+}
+
+// Runtime document whose _id is the station id, or null if the station has no record.
+export async function fetchRuntimeRecord(stationId: string): Promise<RuntimeRecord | null> {
+  const res = await fetch(`/api/runtime/${encodeURIComponent(stationId)}`)
+  const body = (await res.json().catch(() => null)) as
+    | { records?: RuntimeRecord[]; error?: string }
+    | null
+  if (!res.ok || !body?.records) {
+    throw new Error(body?.error ?? `HTTP ${res.status}`)
+  }
+  return body.records[0] ?? null
 }

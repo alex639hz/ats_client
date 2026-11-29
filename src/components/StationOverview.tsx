@@ -1,183 +1,136 @@
-import { useState } from 'react'
-import { stations, type StationStatus } from '../data/stations'
+import { useEffect, useState } from 'react'
 import { fetchRuntimeRecords, isAlive, type RuntimeRecord } from '../data/runtime'
 
 interface StationOverviewProps {
   onOpenStation: (id: string) => void
 }
 
-const statusLabel: Record<StationStatus, string> = {
-  connected: 'Connected',
-  disconnected: 'Disconnected',
-  maintenance: 'Maintenance',
+// How often the runtime collection is re-queried to refresh the station list.
+const POLL_MS = 5_000
+
+// Today's timestamps show only the time; older ones also show the date (local time).
+function formatTimestamp(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value || '—'
+  const isToday = date.toDateString() === new Date().toDateString()
+  return isToday
+    ? date.toLocaleTimeString([], { hourCycle: 'h23' })
+    : date.toLocaleString([], { hourCycle: 'h23' })
 }
 
 export default function StationOverview({ onOpenStation }: StationOverviewProps) {
-  const [runtimeRecords, setRuntimeRecords] = useState<RuntimeRecord[] | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [records, setRecords] = useState<RuntimeRecord[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null)
 
-  async function loadRuntime() {
-    setLoading(true)
-    setError(null)
-    try {
-      const records = await fetchRuntimeRecords()
-      setRuntimeRecords(records)
-      setFetchedAt(new Date())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load runtime records.')
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    let cancelled = false
+    async function refresh() {
+      try {
+        const docs = await fetchRuntimeRecords()
+        if (cancelled) return
+        setRecords(docs)
+        setFetchedAt(new Date())
+        setError(null)
+      } catch (err) {
+        if (cancelled) return
+        setError(err instanceof Error ? err.message : 'Could not load runtime records.')
+      }
     }
-  }
 
-  const toolbar = (
-    <div className="records-toolbar">
-      <button
-        type="button"
-        className="btn btn-primary"
-        onClick={loadRuntime}
-        disabled={loading}
-      >
-        {loading ? 'Loading…' : 'Load runtime from database'}
-      </button>
-      {fetchedAt && (
-        <span className="field-label">Fetched {fetchedAt.toLocaleTimeString()}</span>
-      )}
-      {error && <span className="field-label">Error: {error}</span>}
-    </div>
-  )
+    void refresh()
+    const timer = setInterval(() => void refresh(), POLL_MS)
+    console.log("inside useEffect")
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      console.log("exit useEffect")
+    }
+  }, [])
 
-  if (runtimeRecords) {
-    // Judge liveness as of the moment the records were fetched (keeps render pure).
-    const now = fetchedAt?.getTime() ?? 0
-    const alive = runtimeRecords.filter((r) => isAlive(r, now)).length
-    return (
-      <div>
-        <div className="report-header">
-          <h1>Station overview</h1>
-          <p>Runtime records from the database.</p>
-        </div>
-
-        {toolbar}
-
-        <div className="stats">
-          <div className="stat-card">
-            <div className="stat-label">Runs found</div>
-            <div className="stat-value">{runtimeRecords.length}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Alive</div>
-            <div className="stat-value">{alive}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Not alive</div>
-            <div className="stat-value">{runtimeRecords.length - alive}</div>
-          </div>
-        </div>
-
-        <div className="report-table-wrap">
-          <table className="report-table">
-            <thead>
-              <tr>
-                <th>Station ID</th>
-                <th>Started</th>
-                <th>Last ping</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runtimeRecords.map((r) => {
-                const ok = isAlive(r, now)
-                return (
-                  <tr key={r._id}>
-                    <td>{r.station_id ?? '—'}</td>
-                    <td>{r.start_time}</td>
-                    <td>{r.last_ping}</td>
-                    <td>
-                      <span className={`status-badge status-${ok ? 'connected' : 'disconnected'}`}>
-                        {ok ? 'Alive' : 'Not alive'}
-                      </span>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    )
-  }
-
-  const connected = stations.filter((s) => s.status === 'connected')
-  const disconnected = stations.filter((s) => s.status === 'disconnected').length
-  const maintenance = stations.filter((s) => s.status === 'maintenance').length
+  // Judge liveness as of the moment the records were fetched (keeps render pure).
+  // const now = (new Date()).getTime()
+  const alive = records ? records.filter((r) => isAlive(r)).length : 0
 
   return (
     <div>
       <div className="report-header">
         <h1>Station overview</h1>
-        <p>All stations and their connection status.</p>
+        <p>Stations from the runtime collection and their connection status.</p>
       </div>
 
-      {toolbar}
-
-      <div className="stats">
-        <div className="stat-card">
-          <div className="stat-label">Connected</div>
-          <div className="stat-value">{connected.length}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Disconnected</div>
-          <div className="stat-value">{disconnected}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Maintenance</div>
-          <div className="stat-value">{maintenance}</div>
-        </div>
+      <div className="records-toolbar">
+        {fetchedAt && (
+          <span className="field-label">Updated {fetchedAt.toLocaleTimeString([], { hourCycle: 'h23' })}</span>
+        )}
+        {error && <span className="field-label">Error: {error}</span>}
       </div>
 
-      <div className="report-table-wrap">
-        <table className="report-table">
-          <thead>
-            <tr>
-              <th>Station</th>
-              <th>Location</th>
-              <th>Status</th>
-              <th>IP address</th>
-              <th>Current session</th>
-              <th>Last seen</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {stations.map((s) => (
-              <tr key={s.id}>
-                <td>{s.name}</td>
-                <td>{s.location}</td>
-                <td>
-                  <span className={`status-badge status-${s.status}`}>
-                    {statusLabel[s.status]}
-                  </span>
-                </td>
-                <td>{s.ip}</td>
-                <td>{s.currentSession ?? '—'}</td>
-                <td>{s.lastSeen}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => onOpenStation(s.id)}
-                  >
-                    Open
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {records === null ? (
+        <p className="field-label">{error ? 'Could not load stations.' : 'Loading stations…'}</p>
+      ) : (
+        <>
+          <div className="stats">
+            <div className="stat-card">
+              <div className="stat-label">Stations</div>
+              <div className="stat-value">{records.length}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Connected</div>
+              <div className="stat-value">{alive}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Disconnected</div>
+              <div className="stat-value">{records.length - alive}</div>
+            </div>
+          </div>
+
+          <div className="report-table-wrap">
+            <table className="report-table">
+              <thead>
+                <tr>
+                  <th>Station ID</th>
+                  <th>Started</th>
+                  <th>Last ping</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>No stations found in the runtime collection.</td>
+                  </tr>
+                ) : (
+                  records.map((r) => {
+                    const ok = isAlive(r)
+                    return (
+                      <tr key={r._id}>
+                        {/* _id of a runtime record is the station id. */}
+                        <td>{r._id}</td>
+                        <td title={r.start_time}>{formatTimestamp(r.start_time)}</td>
+                        <td title={r.last_ping}>{formatTimestamp(r.last_ping)}</td>
+                        <td>
+                          <span
+                            className={`status-badge status-${ok ? 'connected' : 'disconnected'}`}
+                          >
+                            {ok ? 'Connected' : 'Disconnected'}
+                          </span>
+                        </td>
+                        <td>
+                          <button type="button" className="btn" onClick={() => onOpenStation(r._id)}>
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   )
 }

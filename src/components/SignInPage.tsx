@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { loginUser, registerUser, type User } from '../data/users'
+import { guestUser, loginUser, registerUser, type User } from '../data/users'
 
 interface SignInPageProps {
   onSignIn: (user: User) => void
@@ -9,13 +9,16 @@ type Mode = 'login' | 'register'
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/
 
+// Sign-in is disabled for now; set to true to show the Sign in tab again.
+const SIGN_IN_ENABLED = false
+
 const modeLabel: Record<Mode, string> = {
   login: 'Sign in',
   register: 'Register',
 }
 
 export default function SignInPage({ onSignIn }: SignInPageProps) {
-  const [mode, setMode] = useState<Mode>('login')
+  const [mode, setMode] = useState<Mode>(SIGN_IN_ENABLED ? 'login' : 'register')
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [pending, setPending] = useState(false)
@@ -51,7 +54,9 @@ export default function SignInPage({ onSignIn }: SignInPageProps) {
     <div className="signin-page">
       <form className="signin-card" onSubmit={handleSubmit} noValidate>
         <div className="signin-tabs" role="tablist">
-          {(Object.keys(modeLabel) as Mode[]).map((key) => (
+          {(Object.keys(modeLabel) as Mode[])
+            .filter((key) => SIGN_IN_ENABLED || key !== 'login')
+            .map((key) => (
             <button
               key={key}
               type="button"
@@ -105,6 +110,15 @@ export default function SignInPage({ onSignIn }: SignInPageProps) {
 
         <button type="submit" className="btn btn-primary signin-submit" disabled={pending}>
           {pending ? 'Please wait…' : modeLabel[mode]}
+        </button>
+
+        <button
+          type="button"
+          className="btn signin-submit"
+          disabled={pending}
+          onClick={() => onSignIn(guestUser())}
+        >
+          Continue as guest
         </button>
       </form>
     </div>
