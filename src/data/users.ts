@@ -9,6 +9,12 @@ export interface User {
   updated_at: string
 }
 
+// Guest visit: a local session with no account and no user-API call.
+export function guestUser(): User {
+  const now = new Date().toISOString()
+  return { email: 'guest@local', name: 'Guest', role: 'guest', created_at: now, updated_at: now }
+}
+
 async function userRequest(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response> {
   try {
     return await fetch(`/framework/users${path}`, {
