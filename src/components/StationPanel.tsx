@@ -27,7 +27,6 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
 
   useEffect(() => {
     let cancelled = false
-
     async function refresh() {
       try {
         const record = await fetchRuntimeRecord(stationId)
