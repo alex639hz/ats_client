@@ -1,0 +1,44 @@
+[
+  {
+    "id": "psu-1",
+    "kind": "scpi",
+    "type": "power_supply",
+    "name": "Main supply",
+    "model": "Sample PSU",
+    "serial": "SAMPLE-0001",
+    "address": "TCPIP0::192.168.10.101::inst0::INSTR",
+    "connected": true
+  },
+  {
+    "id": "dmm-1",
+    "kind": "scpi",
+    "type": "dmm",
+    "name": "Multimeter",
+    "model": "Sample DMM",
+    "serial": "SAMPLE-0002",
+    "address": "TCPIP0::192.168.10.102::inst0::INSTR",
+    "connected": true
+  },
+  {
+    "id": "scope-1",
+    "kind": "scpi",
+    "type": "scope",
+    "name": "Oscilloscope",
+    "model": "Sample scope",
+    "serial": "SAMPLE-0003",
+    "address": "TCPIP0::192.168.10.103::inst0::INSTR",
+    "connected": false
+  },
+  {
+    "id": "thermal-1",
+    "kind": "thermal_head",
+    "name": "Thermal head",
+    "model": "Sample thermal head",
+    "serial": "SAMPLE-0004",
+    "address": "192.168.10.104",
+    "connected": true,
+    "mode": "heating",
+    "temperature_c": 62.4,
+    "setpoint_c": 85
+  }
+]

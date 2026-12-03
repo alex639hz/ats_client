@@ -291,6 +291,84 @@
   margin: 0;
 }
 
+.instruments {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.instruments h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.instruments h3 {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.instruments p {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.log-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.log-view h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.log-view p {
+  align-self: flex-start;
+  margin: 0;
+}
+
+.log-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.log-table-wrap {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.log-table th {
+  position: sticky;
+  top: 0;
+}
+
+.log-table th,
+.log-table td {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.log-table td.log-message {
+  min-width: 240px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.log-warning {
+  color: #92400e;
+}
+
+.log-error,
+.log-critical {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
 /* Sign-in page */
 .signin-page {
   display: flex;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchRuntimeRecords, isAlive, type RuntimeRecord } from '../data/runtime'
+import { fetchRuntimeRecords, formatTimestamp, getStationId, isAlive, type RuntimeRecord } from '../data/runtime'
 
 interface StationOverviewProps {
   onOpenStation: (id: string) => void
@@ -7,16 +7,6 @@ interface StationOverviewProps {
 
 // How often the runtime collection is re-queried to refresh the station list.
 const POLL_MS = 5_000
-
-// Today's timestamps show only the time; older ones also show the date (local time).
-function formatTimestamp(value: string): string {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value || '—'
-  const isToday = date.toDateString() === new Date().toDateString()
-  return isToday
-    ? date.toLocaleTimeString([], { hourCycle: 'h23' })
-    : date.toLocaleString([], { hourCycle: 'h23' })
-}
 
 export default function StationOverview({ onOpenStation }: StationOverviewProps) {
   const [records, setRecords] = useState<RuntimeRecord[] | null>(null)
@@ -106,8 +96,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                     const ok = isAlive(r)
                     return (
                       <tr key={r._id}>
-                        {/* _id of a runtime record is the station id. */}
-                        <td>{r._id}</td>
+                        <td>{getStationId(r)}</td>
                         <td title={r.start_time}>{formatTimestamp(r.start_time)}</td>
                         <td title={r.last_ping}>{formatTimestamp(r.last_ping)}</td>
                         <td>
@@ -118,7 +107,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                           </span>
                         </td>
                         <td>
-                          <button type="button" className="btn" onClick={() => onOpenStation(r._id)}>
+                          <button type="button" className="btn" onClick={() => onOpenStation(getStationId(r))}>
                             Open
                           </button>
                         </td>

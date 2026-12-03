@@ -1,44 +1,36 @@
 import { useEffect, useState } from 'react'
 import { sendFrameworkCommand, type FrameworkAction } from '../data/framework'
-import { stations, type StationStatus } from '../data/stations'
-import { fetchRuntimeRecord, isAlive } from '../data/runtime'
+import { fetchRuntimeRecords, formatTimestamp, getStationId, isAlive, type RuntimeRecord } from '../data/runtime'
+import InstrumentsView from './InstrumentsView'
+import LogView from './LogView'
 
 interface StationPanelProps {
-  stationId: string
+  // null = nothing chosen yet; the station with the latest ping is selected once loaded.
+  stationId: string | null
   onSelectStation: (id: string) => void
 }
 
-const statusLabel: Record<StationStatus, string> = {
-  connected: 'Connected',
-  disconnected: 'Disconnected',
-  maintenance: 'Maintenance',
-}
-
-// How often the runtime collection is re-queried to refresh the connection state.
+// How often the runtime collection is re-queried to refresh the stations.
 const STATUS_POLL_MS = 2_000
 
 export default function StationPanel({ stationId, onSelectStation }: StationPanelProps) {
-  const station = stations.find((s) => s.id === stationId) ?? stations[0]
   const [pending, setPending] = useState<FrameworkAction | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-  // null = not checked yet; otherwise whether the latest runtime ping is within the alive window.
-  const [connected, setConnected] = useState<boolean | null>(null)
+  // null = not loaded yet.
+  const [records, setRecords] = useState<RuntimeRecord[] | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     async function refresh() {
       try {
-        const record = await fetchRuntimeRecord(stationId)
+        const docs = await fetchRuntimeRecords()
         if (cancelled) return
-        // No runtime record, or last_ping older than the window, counts as disconnected.
-        setConnected(record ? isAlive(record, Date.now()) : false)
+        setRecords(docs)
         setStatusError(null)
       } catch (err) {
         if (cancelled) return
-        // Cannot confirm the station is alive, so treat it as disconnected.
-        setConnected(false)
-        setStatusError(err instanceof Error ? err.message : 'Could not load runtime status.')
+        setStatusError(err instanceof Error ? err.message : 'Could not load runtime records.')
       }
     }
 
@@ -48,15 +40,21 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
       cancelled = true
       clearInterval(timer)
     }
-  }, [stationId])
+  }, [])
 
-  // Maintenance is set manually and is not derived from the runtime heartbeat.
-  const liveStatus: StationStatus =
-    station.status === 'maintenance'
-      ? 'maintenance'
-      : connected === true
-        ? 'connected'
-        : 'disconnected'
+  // Records come sorted by last_ping, newest first.
+  const defaultId = records && records.length > 0 ? getStationId(records[0]) : null
+  useEffect(() => {
+    if (stationId === null && defaultId !== null) onSelectStation(defaultId)
+  }, [stationId, defaultId, onSelectStation])
+
+  // Sorted by id so the selector order does not change with every heartbeat.
+  const stationIds = [...new Set((records ?? []).map(getStationId))].sort()
+  // Keep the selected station listed even if it has no runtime record.
+  if (stationId !== null && !stationIds.includes(stationId)) stationIds.unshift(stationId)
+  const record = records?.find((r) => getStationId(r) === stationId)
+  // A failed check cannot confirm the station is alive, so it counts as disconnected.
+  const connected = statusError === null && record !== undefined && isAlive(record)
 
   async function runCommand(action: FrameworkAction) {
     setPending(action)
@@ -86,12 +84,16 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
         <select
           id="station-select"
           className="select"
-          value={station.id}
+          value={stationId ?? ''}
+          disabled={stationIds.length === 0}
           onChange={(e) => onSelectStation(e.target.value)}
         >
-          {stations.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({s.location})
+          {stationId === null && (
+            <option value="">{records === null ? 'Loading…' : 'No stations'}</option>
+          )}
+          {stationIds.map((id) => (
+            <option key={id} value={id}>
+              {id}
             </option>
           ))}
         </select>
@@ -120,41 +122,30 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
         <div className="stat-card">
           <div className="stat-label">Status</div>
           <div className="stat-value">
-            {connected === null ? (
+            {records === null && statusError === null ? (
               <span className="field-label">Checking…</span>
             ) : (
-              <span className={`status-badge status-${liveStatus}`}>
-                {statusLabel[liveStatus]}
+              <span className={`status-badge status-${connected ? 'connected' : 'disconnected'}`}>
+                {connected ? 'Connected' : 'Disconnected'}
               </span>
             )}
           </div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Tests today</div>
-          <div className="stat-value">{station.testsToday}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">Uptime (hours)</div>
-          <div className="stat-value">{station.uptimeHours}</div>
         </div>
       </div>
 
       <div className="stat-card">
         <dl className="info-grid">
           <dt>Station ID</dt>
-          <dd>{station.id}</dd>
-          <dt>Location</dt>
-          <dd>{station.location}</dd>
-          <dt>IP address</dt>
-          <dd>{station.ip}</dd>
-          <dt>Firmware</dt>
-          <dd>{station.firmware}</dd>
-          <dt>Current session</dt>
-          <dd>{station.currentSession ?? 'None'}</dd>
-          <dt>Last seen</dt>
-          <dd>{station.lastSeen}</dd>
+          <dd>{stationId ?? '—'}</dd>
+          <dt>Started</dt>
+          <dd>{record ? formatTimestamp(record.start_time) : '—'}</dd>
+          <dt>Last ping</dt>
+          <dd>{record ? formatTimestamp(record.last_ping) : '—'}</dd>
         </dl>
       </div>
+
+      {stationId !== null && <InstrumentsView key={stationId} stationId={stationId} />}
+      {stationId !== null && <LogView key={`log-${stationId}`} stationId={stationId} />}
     </div>
   )
 }
