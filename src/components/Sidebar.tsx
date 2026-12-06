@@ -21,6 +21,14 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
             {report.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={`sidebar-item${active === 'db-query' ? ' active' : ''}`}
+          aria-current={active === 'db-query' ? 'page' : undefined}
+          onClick={() => onSelect('db-query')}
+        >
+          DB query
+        </button>
       </nav>
 
       <div className="sidebar-title sidebar-section">Data</div>

@@ -1,0 +1,6 @@
+{
+  "dbQuery": {
+    "projects": ["Project A", "Project B", "Project C"],
+    "phases": ["A0", "A1", "A2", "A3"]
+  }
+}

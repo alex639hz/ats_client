@@ -3,6 +3,7 @@ import Header from './components/Header'
 import Sidebar from './components/Sidebar'
 import ReportPanel from './components/ReportPanel'
 import RecordsPanel from './components/RecordsPanel'
+import DbQueryPanel from './components/DbQueryPanel'
 import SignInPage from './components/SignInPage'
 import StationOverview from './components/StationOverview'
 import StationPanel from './components/StationPanel'
@@ -26,6 +27,8 @@ function App() {
 
   function renderMain() {
     switch (activeView) {
+      case 'db-query':
+        return <DbQueryPanel />
       case 'records':
         return <RecordsPanel />
       case 'station-overview':

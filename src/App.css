@@ -487,3 +487,74 @@
     padding: 20px 16px;
   }
 }
+
+/* DB query view */
+.dbq-section {
+  margin-bottom: 28px;
+}
+
+.dbq-section h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.dbq-type-select {
+  min-width: 140px;
+}
+
+.dbq-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.dbq-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dbq-item:last-child {
+  border-bottom: none;
+}
+
+.dbq-index {
+  width: 24px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.dbq-value {
+  flex: 1;
+  min-width: 0;
+}
+
+.dbq-preview {
+  margin: 0;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.dbq-date-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dbq-date-sep {
+  font-size: 14px;
+  color: var(--muted);
+}
