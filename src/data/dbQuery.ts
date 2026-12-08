@@ -1,84 +1,40 @@
 import config from '../config.json'
 
-export type QueryParamType = 'project' | 'phase' | 'date'
-export type ListParamType = Exclude<QueryParamType, 'date'>
-
-// Allowed values for list-based parameter types. Read from config.json for now;
-// replace with a fetch from the DB later.
-export const QUERY_PARAM_OPTIONS: Record<ListParamType, string[]> = {
-  project: config.dbQuery.projects,
-  phase: config.dbQuery.phases,
-}
-
-export const QUERY_PARAM_TYPES: { value: QueryParamType; label: string }[] = [
-  { value: 'project', label: 'Project' },
-  { value: 'phase', label: 'Phase' },
-  { value: 'date', label: 'Date' },
-]
+// Allowed projects / phases. Read from config.json for now; replace with a fetch
+// from the DB later. The selected project and phase live in the top bar.
+export const PROJECTS: string[] = config.dbQuery.projects
+export const PHASES: string[] = config.dbQuery.phases
 
 // Field names in the MongoDB documents.
 const FIELDS = { project: 'project', phase: 'phase', date: 'date' } as const
 
-export interface QueryParam {
-  id: string
-  type: QueryParamType
-  // project / phase: the selected option
-  value: string
-  // date: 'YYYY-MM-DD'. `to` empty means the single day `from`.
-  from: string
-  to: string
-}
-
-export function newQueryParam(id: string, type: QueryParamType): QueryParam {
-  return {
-    id,
-    type,
-    value: type === 'date' ? '' : (QUERY_PARAM_OPTIONS[type][0] ?? ''),
-    from: '',
-    to: '',
-  }
-}
-
 // An inclusive range of whole days (UTC), as 'YYYY-MM-DD' strings.
+// `to` empty means the single day `from`.
 export interface DateRange {
   from: string
   to: string
 }
 
-// The single query built from every parameter in the list.
-// Values of the same type are OR-ed together; different types are AND-ed together.
+// Today as 'YYYY-MM-DD' in local time, the default top-bar date.
+export function today(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// The single query, built from the top-bar project, phase and date range.
 export interface DbQuery {
-  projects: string[]
-  phases: string[]
-  dates: DateRange[]
+  project: string
+  phase: string
+  date: DateRange | null
 }
 
-function uniqueValues(params: QueryParam[], type: ListParamType): string[] {
-  const values = params
-    .filter((p) => p.type === type)
-    .map((p) => p.value.trim())
-    .filter((v) => v !== '')
-  return Array.from(new Set(values))
-}
-
-function dateRanges(params: QueryParam[]): DateRange[] {
-  const ranges = new Map<string, DateRange>()
-  for (const p of params) {
-    if (p.type !== 'date' || !p.from) continue
-    const to = p.to || p.from
-    // Accept the two ends in either order.
-    const range = p.from <= to ? { from: p.from, to } : { from: to, to: p.from }
-    ranges.set(`${range.from}|${range.to}`, range)
-  }
-  return Array.from(ranges.values())
-}
-
-export function buildDbQuery(params: QueryParam[]): DbQuery {
-  return {
-    projects: uniqueValues(params, 'project'),
-    phases: uniqueValues(params, 'phase'),
-    dates: dateRanges(params),
-  }
+export function buildDbQuery(project: string, phase: string, date: DateRange): DbQuery {
+  if (!date.from) return { project, phase, date: null }
+  const to = date.to || date.from
+  // Accept the two ends in either order.
+  const range = date.from <= to ? { from: date.from, to } : { from: to, to: date.from }
+  return { project, phase, date: range }
 }
 
 function startOfDayUtc(day: string): Date {
@@ -94,21 +50,18 @@ function startOfNextDayUtc(day: string): Date {
 export type MongoFilter = Record<string, unknown>
 
 // MongoDB filter for the query, ready to pass to collection.find().
-// Projects/phases use $in (OR). Several date ranges are combined with $or.
+// Project and phase are exact matches; the date is a whole-day range.
 // Separate fields are implicitly AND-ed.
 export function toMongoFilter(query: DbQuery): MongoFilter {
   const filter: MongoFilter = {}
-  if (query.projects.length > 0) filter[FIELDS.project] = { $in: query.projects }
-  if (query.phases.length > 0) filter[FIELDS.phase] = { $in: query.phases }
+  if (query.project) filter[FIELDS.project] = query.project
+  if (query.phase) filter[FIELDS.phase] = query.phase
 
-  const dateConditions = query.dates.map((r) => ({
-    $gte: startOfDayUtc(r.from),
-    $lt: startOfNextDayUtc(r.to),
-  }))
-  if (dateConditions.length === 1) {
-    filter[FIELDS.date] = dateConditions[0]
-  } else if (dateConditions.length > 1) {
-    filter.$or = dateConditions.map((c) => ({ [FIELDS.date]: c }))
+  if (query.date) {
+    filter[FIELDS.date] = {
+      $gte: startOfDayUtc(query.date.from),
+      $lt: startOfNextDayUtc(query.date.to),
+    }
   }
   return filter
 }

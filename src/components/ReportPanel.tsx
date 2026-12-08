@@ -1,10 +1,13 @@
+import type { ReactNode } from 'react'
 import { reports, type ReportKey } from '../data/reports'
 
 interface ReportPanelProps {
   report: ReportKey
+  // Optional controls shown under the report title.
+  controls?: ReactNode
 }
 
-export default function ReportPanel({ report }: ReportPanelProps) {
+export default function ReportPanel({ report, controls }: ReportPanelProps) {
   const data = reports.find((r) => r.key === report)
 
   if (!data) {
@@ -17,6 +20,8 @@ export default function ReportPanel({ report }: ReportPanelProps) {
         <h1>{data.title}</h1>
         <p>{data.description}</p>
       </div>
+
+      {controls}
 
       <div className="stats">
         {data.stats.map((stat) => (

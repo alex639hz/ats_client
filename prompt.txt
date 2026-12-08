@@ -1,0 +1,27 @@
+this is a prompt for building web application for silicon electrical validation. 
+The app will connect to mongo db to fetch test and config data as will be defined and display it to user as a report. 
+the mongo db has a few collections: [session,test,runtime, config etc.] 
+the app should assist user in building the db query, then configuring the report and finally display the report. 
+
+the app is designed with a top menu bar and foldable side panel. 
+
+the user have a fast way to watch specific project by using top menu selectors or build more advanced query in a seperate page (will be defined). 
+
+the fast way to select project/phase/date is using the top menu bar where user selects project, phase and pick session dates. 
+
+menu on the left side bar will have a few pages: 1) build a query 2) fetch the database
+
+the mongo document have the follwoing structure: commonn fields to all test results such as:
+project, phase, test_name, skew, spec_name, results.
+
+where results are dictionary with specific fields defined by the spec_name. 
+
+also thermal is a none or dictionaty with felds: t_ambient, t_junction
+
+power field is array of dictionaries each of which may have fields voltage amper is_svr 
+
+svr and ult are dictionaries with relted fields 
+
+each test has a start_time and duration time fields 
+
+

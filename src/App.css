@@ -34,6 +34,32 @@
   font-size: 13px;
 }
 
+/* Project / phase / date selector (Reports > Overview) */
+.context-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.context-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.context-input {
+  min-width: 0;
+}
+
 /* Body: sidebar + main */
 .layout {
   display: flex;
