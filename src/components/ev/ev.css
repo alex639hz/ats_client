@@ -1,0 +1,653 @@
+/* EV report pages. Uses the app tokens from index.css plus verdict / series colors. */
+:root {
+  --v-pass: #0aac23;
+  --v-warn: #fbb315;
+  --v-fail: #dc3c3d;
+  --v-missing: #f18a59;
+  --v-invalid: #f18a59;
+  --v-nospec: #9ca3af;
+  --series-1: #257de0;
+  --ev-grid: #eef0f3;
+  --ev-axis: #6b7280;
+}
+
+/* ---------- layout ---------- */
+.ev-section {
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+.ev-section .ev-section {
+  padding: 0;
+  border: none;
+  margin: 16px 0 0;
+}
+.ev-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.ev-section-head h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.ev-h3,
+.ev-doc h3 {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ev-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 0 20px;
+}
+.ev-grid-wide {
+  grid-template-columns: repeat(auto-fit, minmax(600px, 1fr));
+}
+.ev-muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.ev-empty {
+  padding: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ev-ok {
+  color: #15803d;
+  font-size: 14px;
+}
+.ev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ev-report-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.ev-report-header p code {
+  font-size: 12px;
+}
+.ev-report-meta {
+  margin: -12px 0 16px;
+}
+.ev-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  text-decoration: underline;
+}
+.ev-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.ev-clickable {
+  cursor: pointer;
+}
+code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.92em;
+}
+
+/* ---------- badges, pills, chips ---------- */
+.ev-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+}
+.ev-badge-pass { border-color: var(--v-pass); background: color-mix(in srgb, var(--v-pass) 14%, white); }
+.ev-badge-warn { border-color: var(--v-warn); background: color-mix(in srgb, var(--v-warn) 20%, white); }
+.ev-badge-fail { border-color: var(--v-fail); background: color-mix(in srgb, var(--v-fail) 14%, white); }
+.ev-badge-missing,
+.ev-badge-invalid { border-color: var(--v-missing); background: color-mix(in srgb, var(--v-missing) 18%, white); }
+.ev-badge-no_spec { border-color: var(--v-nospec); background: color-mix(in srgb, var(--v-nospec) 16%, white); }
+.ev-badge-info { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, white); }
+
+.ev-query-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ev-query-line strong {
+  color: var(--text);
+}
+.ev-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.ev-pill-muted {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-weight: 500;
+}
+.ev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ev-chip:hover {
+  border-color: var(--muted);
+}
+.ev-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* ---------- segmented control, tabs, toolbar ---------- */
+.ev-seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ev-seg button {
+  padding: 6px 12px;
+  border: none;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ev-seg button:last-child {
+  border-right: none;
+}
+.ev-seg button.active {
+  background: var(--accent);
+  color: #fff;
+}
+.ev-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.ev-tabs button {
+  padding: 10px 16px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+.ev-tabs button.active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+.ev-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-bottom: 8px;
+}
+.ev-spec-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.ev-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.ev-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.ev-select-sm {
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+/* ---------- tiles ---------- */
+.ev-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.ev-tile {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ev-tile.ev-clickable:hover {
+  border-color: var(--muted);
+}
+.ev-tile-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ev-tile-value {
+  margin-top: 6px;
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- tables ---------- */
+.ev-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.ev-table-scroll {
+  max-height: 560px;
+  overflow: auto;
+}
+.ev-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.ev-table th,
+.ev-table td {
+  padding: 7px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.ev-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fafafa;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ev-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.ev-table tbody tr.ev-clickable:hover td {
+  background: #f3f6fb;
+}
+.ev-table .ev-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ev-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.ev-row-selected td {
+  background: #eaf1fd;
+}
+.ev-req {
+  margin-left: 2px;
+  color: var(--v-fail);
+}
+.ev-cpk-low {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.ev-table-note {
+  margin-top: 8px;
+}
+.ev-val {
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+.ev-val-warn { background: color-mix(in srgb, var(--v-warn) 22%, white); }
+.ev-val-fail { background: color-mix(in srgb, var(--v-fail) 16%, white); font-weight: 600; }
+.ev-val-missing,
+.ev-val-invalid { background: color-mix(in srgb, var(--v-missing) 20%, white); }
+
+/* ---------- charts ---------- */
+.ev-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 11px;
+}
+.ev-chart text,
+.ev-heatmap text {
+  fill: var(--ev-axis);
+}
+.ev-grid line,
+line.ev-grid {
+  stroke: var(--ev-grid);
+}
+.ev-axis line.ev-grid {
+  stroke: var(--ev-grid);
+}
+.ev-baseline {
+  stroke: #c4c9d2;
+}
+.ev-axis-title {
+  font-weight: 600;
+}
+.ev-axis-n {
+  font-size: 10px;
+}
+.ev-limit line {
+  stroke: var(--v-fail);
+  stroke-width: 1.5;
+}
+.ev-limit text {
+  fill: var(--v-fail) !important;
+  font-size: 10px;
+  font-weight: 600;
+}
+.ev-limit-warn line {
+  stroke: #b7791f;
+  stroke-dasharray: 4 3;
+  stroke-width: 1;
+}
+.ev-limit-warn text {
+  fill: #b7791f !important;
+}
+.ev-mark {
+  transition: opacity 0.1s;
+}
+.ev-dot {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.ev-mark:hover {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+circle.ev-mark[class*='ev-dot'] {
+  cursor: pointer;
+}
+.ev-mean {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.ev-vbar {
+  display: block;
+}
+.ev-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ev-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ev-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ev-ramp {
+  display: inline-block;
+  width: 90px;
+  height: 10px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgb(220, 60, 61), rgb(239, 239, 239), rgb(27, 100, 190));
+}
+.ev-heatmap-wrap {
+  overflow-x: auto;
+}
+.ev-heatmap {
+  display: block;
+  font-size: 11px;
+}
+.ev-cell-empty {
+  fill: transparent;
+  stroke: var(--border);
+  stroke-dasharray: 3 3;
+}
+.ev-cell.ev-clickable:hover rect {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.ev-cell-selected {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+.ev-heatmap .ev-cell-text {
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* ---------- spec view, problems, document ---------- */
+.ev-spec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ev-spec-head h2 {
+  font-size: 20px;
+}
+.ev-problems {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 14px;
+}
+.ev-problems li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ev-problems li:last-child {
+  border-bottom: none;
+}
+.ev-note {
+  padding: 8px 12px;
+  border-left: 3px solid var(--v-missing);
+  background: #fff7f1;
+  font-size: 14px;
+}
+.ev-json {
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ev-doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.ev-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 23, 42, 0.35);
+}
+.ev-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(760px, 100%);
+  overflow-y: auto;
+  padding: 0 20px 24px;
+  background: var(--bg);
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15);
+}
+.ev-drawer-bar,
+.ev-dialog-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  background: var(--bg);
+}
+
+/* ---------- query page ---------- */
+.ev-hint {
+  margin: 8px 0 14px;
+}
+.ev-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.ev-query .context-selector {
+  margin-bottom: 10px;
+  box-shadow: none;
+}
+.ev-q-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ev-q-field {
+  flex: 2 1 220px;
+}
+.ev-q-op {
+  flex: 0 0 150px;
+}
+.ev-q-value {
+  flex: 3 1 220px;
+}
+.ev-errors {
+  margin: 0 0 16px;
+  padding: 10px 14px 10px 30px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+.ev-query-actions {
+  margin-bottom: 20px;
+}
+.ev-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ev-details pre {
+  margin-top: 12px;
+}
+.ev-notice {
+  word-break: break-all;
+}
+.ev-saved {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ev-saved li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.ev-overrides {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+}
+
+/* ---------- export ---------- */
+.ev-export-head {
+  margin-bottom: 20px;
+}
+.ev-export-head h1 {
+  font-size: 26px;
+}
+.ev-export-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.ev-export-nav a {
+  color: var(--accent);
+}
+.ev-export-part {
+  margin-top: 28px;
+  padding-top: 8px;
+  border-top: 2px solid var(--border);
+}
+.ev-dialog {
+  width: min(760px, 95vw);
+  max-height: 85vh;
+  padding: 0 16px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.ev-dialog .ev-json {
+  max-height: 70vh;
+}
+
+@media (max-width: 720px) {
+  .ev-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

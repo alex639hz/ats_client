@@ -1,0 +1,50 @@
+{
+  "$schema": "./spec.schema.json",
+  "spec_name": "usb_tx_eye",
+  "version": "1.0.0",
+  "description": "USB transmitter compliance eye (example spec, matches the demo data)",
+  "key": ["port", "lane"],
+  "fields": {
+    "eye_height_mv": {
+      "type": "number",
+      "unit": "mV",
+      "required": true,
+      "check": { "min": 100, "warn_min": 115 },
+      "display": { "label": "Eye height" }
+    },
+    "eye_width_ps": {
+      "type": "number",
+      "unit": "ps",
+      "required": true,
+      "check": { "min": 40 }
+    },
+    "jitter_rms_ps": {
+      "type": "number",
+      "unit": "ps",
+      "check": { "max": 2.5, "warn_max": 2.1 },
+      "display": { "label": "RMS jitter" }
+    },
+    "rise_time_ps": {
+      "type": "number",
+      "unit": "ps",
+      "check": { "nominal": 35, "tol": 8 }
+    },
+    "de_emphasis_db": {
+      "type": "number",
+      "unit": "dB",
+      "check": { "in": [-3.5, -6] }
+    },
+    "mask_hits": {
+      "type": "int",
+      "required": true,
+      "check": { "max": 0 },
+      "description": "Samples inside the compliance mask"
+    },
+    "level_samples_mv": {
+      "type": "array",
+      "unit": "mV",
+      "check": { "len_min": 4, "each": { "min": 370, "max": 430 } },
+      "description": "Swing samples; every sample must be in range"
+    }
+  }
+}

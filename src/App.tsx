@@ -8,18 +8,42 @@ import DbQueryPanel from './components/DbQueryPanel'
 import SignInPage from './components/SignInPage'
 import StationOverview from './components/StationOverview'
 import StationPanel from './components/StationPanel'
+import EvQueryPanel, { type QueryDraft } from './components/ev/EvQueryPanel'
+import EvSpecsPanel from './components/ev/EvSpecsPanel'
+import EvReportPanel from './components/ev/EvReportPanel'
 import { type View } from './data/reports'
 import { PHASES, PROJECTS, today, type DateRange } from './data/dbQuery'
+import { decodeQuery, encodeQuery, type EvQuery } from './ev/query'
 import { type User } from './data/users'
 import './App.css'
+import './components/ev/ev.css'
+
+// A link like  #report=<encoded query>  opens that report.
+function queryFromHash(): EvQuery | null {
+  const m = /[#&]report=([^&]+)/.exec(window.location.hash)
+  return m ? decodeQuery(m[1]) : null
+}
 
 function App() {
+  const [linked] = useState(queryFromHash)
   const [user, setUser] = useState<User | null>(null)
-  const [activeView, setActiveView] = useState<View>('overview')
-  const [project, setProject] = useState(PROJECTS[0] ?? '')
-  const [phase, setPhase] = useState(PHASES[0] ?? '')
-  const [date, setDate] = useState<DateRange>(() => ({ from: today(), to: '' }))
+  const [activeView, setActiveView] = useState<View>(linked ? 'ev-report' : 'overview')
+  const [project, setProject] = useState(linked?.project ?? PROJECTS[0] ?? '')
+  const [phase, setPhase] = useState(linked?.phase ?? PHASES[0] ?? '')
+  const [date, setDate] = useState<DateRange>(() => (linked?.date ? { ...linked.date } : { from: today(), to: '' }))
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null)
+  const [evDraft, setEvDraft] = useState<QueryDraft>(() => ({
+    source: linked?.source ?? 'db',
+    anyDate: linked ? !linked.date : false,
+    rows: linked?.rows ?? [],
+  }))
+  const [evRequest, setEvRequest] = useState<EvQuery | null>(linked)
+
+  function buildEvReport(q: EvQuery) {
+    setEvRequest({ ...q, rows: q.rows.map((r) => ({ ...r })) })
+    window.history.replaceState(null, '', `#report=${encodeQuery(q)}`)
+    setActiveView('ev-report')
+  }
 
   if (!user) {
     return <SignInPage onSignIn={setUser} />
@@ -34,6 +58,24 @@ function App() {
     switch (activeView) {
       case 'db-query':
         return <DbQueryPanel project={project} phase={phase} date={date} />
+      case 'ev-query':
+        return (
+          <EvQueryPanel
+            project={project}
+            phase={phase}
+            date={date}
+            onProjectChange={setProject}
+            onPhaseChange={setPhase}
+            onDateChange={setDate}
+            draft={evDraft}
+            onDraftChange={setEvDraft}
+            onBuild={buildEvReport}
+          />
+        )
+      case 'ev-specs':
+        return <EvSpecsPanel />
+      case 'ev-report':
+        return <EvReportPanel request={evRequest} onEditQuery={() => setActiveView('ev-query')} />
       case 'records':
         return <RecordsPanel />
       case 'station-overview':

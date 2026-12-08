@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { handleLogRequest, handleRuntimeRequest } from './server/runtimeApi.ts'
+import { handleEvRequest } from './server/evApi.ts'
 
 // Serves /api/* routes from the Vite dev server (MongoDB access lives here, not in the browser).
 function apiPlugin(): Plugin {
@@ -12,6 +13,14 @@ function apiPlugin(): Plugin {
       })
       server.middlewares.use('/api/logs', (req, res) => {
         void handleLogRequest(req, res)
+      })
+      server.middlewares.use('/api/ev', (req, res) => {
+        void handleEvRequest(req, res)
+      })
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use('/api/ev', (req, res) => {
+        void handleEvRequest(req, res)
       })
     },
   }

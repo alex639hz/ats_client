@@ -1,27 +1,152 @@
-this is a prompt for building web application for silicon electrical validation. 
-The app will connect to mongo db to fetch test and config data as will be defined and display it to user as a report. 
-the mongo db has a few collections: [session,test,runtime, config etc.] 
-the app should assist user in building the db query, then configuring the report and finally display the report. 
+EV REPORT GENERATOR - BUILD PROMPT
+==================================
 
-the app is designed with a top menu bar and foldable side panel. 
+Build a tool that turns electrical-validation (EV) test results stored in MongoDB into
+interactive reports. The work flows in three stages:
 
-the user have a fast way to watch specific project by using top menu selectors or build more advanced query in a seperate page (will be defined). 
+    1. QUERY        choose which test documents to report on
+    2. SPEC CONFIG  one JSON file per spec_name says which result fields to expect and how to verify them
+    3. REPORT       run the verification and show an interactive report of the results
 
-the fast way to select project/phase/date is using the top menu bar where user selects project, phase and pick session dates. 
-
-menu on the left side bar will have a few pages: 1) build a query 2) fetch the database
-
-the mongo document have the follwoing structure: commonn fields to all test results such as:
-project, phase, test_name, skew, spec_name, results.
-
-where results are dictionary with specific fields defined by the spec_name. 
-
-also thermal is a none or dictionaty with felds: t_ambient, t_junction
-
-power field is array of dictionaries each of which may have fields voltage amper is_svr 
-
-svr and ult are dictionaries with relted fields 
-
-each test has a start_time and duration time fields 
+Ask me only when a choice changes the result. For everything else, pick the simplest option
+that works and note it in CHANGELOG.md.
 
 
+1. DATA MODEL
+-------------
+The automation system writes one MongoDB document per test result. Collections: test (results),
+session, runtime, config.
+
+Common fields (every document):
+  project, phase, spec_name, test_name, operator, port, lane, skew,
+  start_time, duration,
+  thermal   null or { t_ambient, t_junction }
+  power     array of { voltage, amper, is_svr }
+  svr, ult  dictionaries with related fields
+  results   dictionary of test-specific values; its fields depend on spec_name
+
+
+2. STAGE 1 - QUERY
+------------------
+- Fast path: project, phase and session dates are chosen in the top menu bar.
+- Advanced path: a query-builder page that adds filters on any common field (spec_name, test_name,
+  operator, port, lane, skew, ...) and on results.* fields. Operators: EQ NE GT LT GTE LTE IN NIN
+  EXISTS MATCHES (regex).
+- Suggest field names and their distinct values while the user types.
+- "Check query" shows the number of matching documents and the spec_names found, before a report
+  is built.
+- Queries can be saved, loaded and shared (saved as JSON, and kept in the URL).
+- All DB access goes through a small read-only backend API. The browser never connects to MongoDB
+  directly.
+
+
+3. STAGE 2 - SPEC CONFIG (specs/<spec_name>.json)
+-------------------------------------------------
+One JSON file per spec_name describes every field in "results" and the values expected for the
+spec to pass. specs/spec.schema.json (JSON Schema) checks the spec files themselves and gives
+editor autocomplete; each spec file starts with "$schema": "./spec.schema.json".
+
+Example:
+  {
+    "$schema": "./spec.schema.json",
+    "spec_name": "pcie_rx_margin",
+    "version": "1.2.0",
+    "description": "PCIe Gen5 receiver lane margining",
+    "key": ["port", "lane"],
+    "fields": {
+      "eye_height_mv": { "type": "number", "unit": "mV", "required": true, "check": { "min": 15 } },
+      "eye_width_ui":  { "type": "number", "unit": "UI", "required": true,
+                         "check": { "min": 0.30, "warn_min": 0.35 } },
+      "ber":           { "type": "number", "check": { "max": 1e-12 }, "display": { "scale": "log" } },
+      "link_speed":    { "type": "enum", "values": ["16GT", "32GT"], "check": { "equals": "32GT" } },
+      "ref_clk_mhz":   { "type": "number", "unit": "MHz", "check": { "nominal": 100, "tol_pct": 0.03 } },
+      "training_ok":   { "type": "bool", "check": { "equals": true } },
+      "fw_version":    { "type": "string", "check": { "regex": "^\\d+\\.\\d+\\.\\d+$" },
+                         "severity": "warn" }
+    },
+    "overrides": [
+      { "when":   { "skew": "SS", "thermal.t_junction": { "gte": 105 } },
+        "fields": { "eye_height_mv": { "check": { "min": 12 } } } }
+    ]
+  }
+
+Field types: number, int, bool, string, enum, array.
+
+Checks (a fixed set; no free-form expressions):
+  min / max (inclusive), min_excl / max_excl    number
+  warn_min / warn_max (band that gives warn)     number
+  nominal + tol or tol_pct                       number
+  equals                                         any type
+  in (list of allowed values)                    enum, string, number
+  regex                                          string
+  len_min / len_max, each (check every element)  array
+
+Per field: required (default false), severity fail | warn | info (default fail), unit,
+description, display hints (scale, chart).
+overrides: conditions on common fields that replace a field's check; the first matching rule wins.
+
+
+4. VERIFICATION
+---------------
+The backend verifies each document against its spec file when the report is built (so a limit
+change takes effect at once; nothing is written back to MongoDB). Output per document:
+
+  {
+    "verdict": "fail",
+    "spec_version": "1.2.0",
+    "fields": {
+      "eye_height_mv": { "value": 13.2, "verdict": "fail", "limit": ">= 15 mV", "margin": -1.8 },
+      "eye_width_ui":  { "value": 0.33, "verdict": "warn", "limit": ">= 0.30 UI", "margin": 0.03 }
+    },
+    "unexpected_fields": ["debug_raw"]
+  }
+
+- Field verdicts: pass, warn, fail, missing (a required field is absent), invalid (wrong type).
+- Document verdict: no_spec when there is no spec file for its spec_name; otherwise the worst of
+  its field verdicts.
+- margin = signed distance to the nearest limit, in the field's unit.
+- unexpected_fields lists results fields that the spec file does not describe.
+
+
+5. STAGE 3 - REPORT
+-------------------
+Interactive views, from overview to detail. Clicking in one view filters the others.
+  - Summary: pass / warn / fail counts by spec_name, operator and session; overall yield;
+    test timeline; list of no_spec and unexpected_fields problems.
+  - Spec view (one per spec_name, laid out from its spec file):
+      port x lane heatmap of verdict or margin;
+      distribution histogram per field with the limit lines, statistics, Cp / Cpk;
+      comparison across skew, voltage (power) and temperature (thermal) corners;
+      trend over time;
+      table of all documents with sortable results.* columns.
+  - Document view: every field with its value, limit, verdict and margin; the raw JSON; links to
+    the session and runtime logs.
+- Export a report as one self-contained HTML file (data, JS and CSS inline). It records the query
+  and the spec_version of every spec used, so the result can be traced later.
+
+
+6. HARD CONSTRAINTS
+-------------------
+- Local only. Nothing is uploaded, hosted or published. The data is confidential.
+- The DB is read only.
+- A large query never produces a partial report: every matching document appears exactly once,
+  or the build stops with an error.
+- Plain, short English in all user-facing text. Every error says what to do next.
+
+
+7. QUALITY BAR
+--------------
+- Unit tests for the query builder (UI rows <-> Mongo filter), every check type, overrides, and the
+  verdict / margin rules, using synthetic documents (no DB).
+- The spec schema rejects unknown check names and wrong value types.
+- Version number plus a CHANGELOG.md entry for every release.
+
+
+8. BUILD ORDER
+--------------
+Phase 1  Backend: read-only DB access, query endpoint, distinct-values endpoint for suggestions.
+Phase 2  Spec config: spec.schema.json, two example specs, the verify function and its tests.
+Phase 3  Query stage in the UI: top-bar fast path, query builder, check query, saved queries.
+Phase 4  Report: summary, spec view, document view, linked filtering.
+Phase 5  Self-contained HTML export, docs.
+After each phase: run the tests, update CHANGELOG.md, and report what was checked and what was not.

@@ -31,6 +31,27 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
         </button>
       </nav>
 
+      <div className="sidebar-title sidebar-section">EV report</div>
+      <nav className="sidebar-nav">
+        {(
+          [
+            ['ev-query', '1. Query'],
+            ['ev-specs', '2. Spec configs'],
+            ['ev-report', '3. Report'],
+          ] as [View, string][]
+        ).map(([view, label]) => (
+          <button
+            key={view}
+            type="button"
+            className={`sidebar-item${active === view ? ' active' : ''}`}
+            aria-current={active === view ? 'page' : undefined}
+            onClick={() => onSelect(view)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       <div className="sidebar-title sidebar-section">Data</div>
       <nav className="sidebar-nav">
         <button

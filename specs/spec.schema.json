@@ -1,0 +1,167 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "spec.schema.json",
+  "title": "EV spec config",
+  "description": "Describes the fields of a test document's \"results\" for one spec_name, and the values expected for the spec to pass.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec_name", "version", "fields"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "spec_name": { "type": "string", "minLength": 1, "description": "Must equal the file name without .json." },
+    "version": { "type": "string", "minLength": 1, "description": "Bump it whenever a limit changes; reports record it." },
+    "description": { "type": "string" },
+    "key": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Common fields that identify one measurement, e.g. [\"port\", \"lane\"]."
+    },
+    "fields": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/definitions/field" }
+    },
+    "overrides": {
+      "type": "array",
+      "description": "Conditional limits. The first rule whose \"when\" matches the document replaces the listed fields' properties.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["when", "fields"],
+        "properties": {
+          "when": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Conditions on document paths, e.g. { \"skew\": \"SS\", \"thermal.t_junction\": { \"gte\": 105 } }.",
+            "additionalProperties": { "$ref": "#/definitions/condition" }
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/definitions/fieldOverride" }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "scalar": { "type": ["string", "number", "boolean"] },
+    "condition": {
+      "oneOf": [
+        { "type": ["string", "number", "boolean", "null"] },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "eq": {},
+            "ne": {},
+            "gt": { "type": "number" },
+            "gte": { "type": "number" },
+            "lt": { "type": "number" },
+            "lte": { "type": "number" },
+            "in": { "type": "array" }
+          }
+        }
+      ]
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scale": { "enum": ["linear", "log"] },
+        "chart": { "type": "string" },
+        "label": { "type": "string" }
+      }
+    },
+    "numberChecks": {
+      "min": { "type": "number", "description": "Lower limit, inclusive." },
+      "max": { "type": "number", "description": "Upper limit, inclusive." },
+      "min_excl": { "type": "number", "description": "Lower limit, exclusive." },
+      "max_excl": { "type": "number", "description": "Upper limit, exclusive." },
+      "warn_min": { "type": "number", "description": "Values between the lower limit and warn_min give warn." },
+      "warn_max": { "type": "number", "description": "Values between warn_max and the upper limit give warn." },
+      "nominal": { "type": "number", "description": "Use with tol or tol_pct." },
+      "tol": { "type": "number", "minimum": 0, "description": "Absolute tolerance around nominal." },
+      "tol_pct": { "type": "number", "minimum": 0, "description": "Tolerance around nominal in percent (0.03 = 300 ppm)." }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Which checks apply depends on the field type: number/int: min max min_excl max_excl warn_min warn_max nominal tol tol_pct equals in; bool: equals; string: equals in regex; enum: equals in; array: len_min len_max each.",
+      "properties": {
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "min_excl": { "type": "number" },
+        "max_excl": { "type": "number" },
+        "warn_min": { "type": "number" },
+        "warn_max": { "type": "number" },
+        "nominal": { "type": "number" },
+        "tol": { "type": "number", "minimum": 0 },
+        "tol_pct": { "type": "number", "minimum": 0 },
+        "equals": { "$ref": "#/definitions/scalar" },
+        "in": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/scalar" } },
+        "regex": { "type": "string" },
+        "len_min": { "type": "integer", "minimum": 0 },
+        "len_max": { "type": "integer", "minimum": 0 },
+        "each": { "$ref": "#/definitions/check" }
+      },
+      "dependencies": {
+        "nominal": { "oneOf": [{ "required": ["tol"] }, { "required": ["tol_pct"] }] },
+        "tol": ["nominal"],
+        "tol_pct": ["nominal"]
+      }
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["number", "int", "bool", "string", "enum", "array"] },
+        "unit": { "type": "string" },
+        "required": { "type": "boolean", "description": "A missing required field gives the verdict \"missing\"." },
+        "severity": { "enum": ["fail", "warn", "info"], "description": "What a failed check gives. Default fail." },
+        "description": { "type": "string" },
+        "values": { "type": "array", "minItems": 1, "items": { "type": ["string", "number"] }, "description": "Allowed values of an enum field." },
+        "check": { "$ref": "#/definitions/check" },
+        "display": { "$ref": "#/definitions/display" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "enum" } } }, "then": { "required": ["values"] } },
+        {
+          "if": { "properties": { "type": { "enum": ["number", "int"] } } },
+          "then": { "properties": { "check": { "propertyNames": { "enum": ["min", "max", "min_excl", "max_excl", "warn_min", "warn_max", "nominal", "tol", "tol_pct", "equals", "in"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "bool" } } },
+          "then": { "properties": { "check": { "propertyNames": { "enum": ["equals"] }, "properties": { "equals": { "type": "boolean" } } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "string" } } },
+          "then": { "properties": { "check": { "propertyNames": { "enum": ["equals", "in", "regex"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "enum" } } },
+          "then": { "properties": { "check": { "propertyNames": { "enum": ["equals", "in"] } } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "array" } } },
+          "then": { "properties": { "check": { "propertyNames": { "enum": ["len_min", "len_max", "each"] } } } }
+        }
+      ]
+    },
+    "fieldOverride": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Properties that replace the base field's properties (the type cannot change).",
+      "properties": {
+        "unit": { "type": "string" },
+        "required": { "type": "boolean" },
+        "severity": { "enum": ["fail", "warn", "info"] },
+        "description": { "type": "string" },
+        "values": { "type": "array", "minItems": 1, "items": { "type": ["string", "number"] } },
+        "check": { "$ref": "#/definitions/check" },
+        "display": { "$ref": "#/definitions/display" }
+      }
+    }
+  }
+}

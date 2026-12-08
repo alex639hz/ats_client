@@ -1,7 +1,15 @@
 export type ReportKey = 'overview'
 
 // Everything the main panel can show: a report, or the CSV records view.
-export type View = ReportKey | 'db-query' | 'records' | 'station-overview' | 'station-panel'
+export type View =
+  | ReportKey
+  | 'db-query'
+  | 'records'
+  | 'station-overview'
+  | 'station-panel'
+  | 'ev-query'
+  | 'ev-specs'
+  | 'ev-report'
 
 export interface Stat {
   label: string

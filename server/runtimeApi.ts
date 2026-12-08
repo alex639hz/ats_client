@@ -4,7 +4,7 @@ import { MongoClient } from 'mongodb'
 // Connection settings. Override with environment variables, e.g.
 //   MONGO_URL=mongodb://user:pass@host:27017/?authSource=admin
 const MONGO_URL = process.env.MONGO_URL ?? 'mongodb://localhost:27017'
-const MONGO_DB = process.env.MONGO_DB ?? 'ATSDB'
+export const MONGO_DB = process.env.MONGO_DB ?? 'ATSDB'
 const RUNTIME_COLLECTION = 'runtime'
 const MAX_RECORDS = 500
 const LOG_COLLECTION = 'log'
@@ -13,7 +13,7 @@ const HEARTBEAT_PROC = 'heartbeat'
 
 let client: MongoClient | null = null
 
-function getClient(): MongoClient {
+export function getClient(): MongoClient {
   if (!client) {
     client = new MongoClient(MONGO_URL, { serverSelectionTimeoutMS: 5000 })
   }

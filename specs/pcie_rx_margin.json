@@ -1,0 +1,59 @@
+{
+  "$schema": "./spec.schema.json",
+  "spec_name": "pcie_rx_margin",
+  "version": "1.2.0",
+  "description": "PCIe Gen5 receiver lane margining (example spec, matches the demo data)",
+  "key": ["port", "lane"],
+  "fields": {
+    "eye_height_mv": {
+      "type": "number",
+      "unit": "mV",
+      "required": true,
+      "check": { "min": 15, "warn_min": 17 },
+      "description": "Vertical eye opening at the BER target",
+      "display": { "chart": "heatmap", "label": "Eye height" }
+    },
+    "eye_width_ui": {
+      "type": "number",
+      "unit": "UI",
+      "required": true,
+      "check": { "min": 0.3, "warn_min": 0.35 },
+      "description": "Horizontal eye opening",
+      "display": { "label": "Eye width" }
+    },
+    "ber": {
+      "type": "number",
+      "check": { "max": 1e-12 },
+      "description": "Bit error ratio during the margin run",
+      "display": { "scale": "log", "label": "BER" }
+    },
+    "link_speed": {
+      "type": "enum",
+      "values": ["2.5GT", "5GT", "8GT", "16GT", "32GT"],
+      "check": { "equals": "32GT" }
+    },
+    "ref_clk_mhz": {
+      "type": "number",
+      "unit": "MHz",
+      "check": { "nominal": 100, "tol_pct": 0.03 },
+      "description": "Reference clock, 100 MHz ± 300 ppm"
+    },
+    "training_ok": {
+      "type": "bool",
+      "required": true,
+      "check": { "equals": true }
+    },
+    "fw_version": {
+      "type": "string",
+      "check": { "regex": "^\\d+\\.\\d+\\.\\d+$" },
+      "severity": "warn",
+      "description": "Release firmware only; dev builds give a warning"
+    }
+  },
+  "overrides": [
+    {
+      "when": { "skew": "SS", "thermal.t_junction": { "gte": 105 } },
+      "fields": { "eye_height_mv": { "check": { "min": 12, "warn_min": 14 } } }
+    }
+  ]
+}

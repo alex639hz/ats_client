@@ -1,0 +1,190 @@
+EV REPORT - BUILD PROMPT FOR CLAUDE CODE
+========================================
+
+Paste this into Claude Code in an empty folder. Build the project in the phases at the end,
+and run the self-test after each phase. Ask me only when a choice changes the result; for
+everything else, pick the simplest option that works and note it in CHANGELOG.md.
+
+
+1. WHAT TO BUILD
+----------------
+"EV Report": a local tool that turns electrical-validation (EV) characterization results from a
+MongoDB into interactive reports. Each report is ONE self-contained HTML file (all data, JS and CSS inline), opened from disk in Edge or Chrome, styled like an Intel CCD PSV deck (slides, dark purple, title bars, Intel logo).
+
+The tool is one folder, portable (local disk or a network share). It has three front ends
+that share one Python engine:
+  a) a GUI: a local web server (Python stdlib http.server, no framework) plus a static page in web/,
+     started by Start_EV_Report.bat;
+
+Two report types, one engine and one viewer:
+  - Quick report: the SpecTable is the test list. Slides: Cover, Coverage Matrix, Summary, one chart
+    slide per test, Database. No Edit mode.
+  - Full-cycle report: every test found in the data (the SpecTable adds limits). Adds Units / Skews /
+    Boards, Corner Targets, Pass Rate, Bugs and HSDs, FW Versions, Environment, setup diagrams,
+    static / table slides, Edit mode, a Notes card per test, Save Final (read-only copy).
+
+
+2. HARD CONSTRAINTS
+-------------------
+- Local only. Nothing is uploaded, hosted or published. The data is confidential.
+- The DB is read only (default host mongodb://HAGSQL5047.ger.corp.intel.com:27017, databases
+  "primary" and "staging"). Put all DB access in scripts/evreport/db.py; no ad-hoc pymongo elsewhere.
+- Python 3.8 up to the newest. Dependencies: pandas>=2.0, pymongo>=4.0, openpyxl>=3.1.
+  Optional: pyyaml (setup diagrams), python-pptx (slides copied from a PPT). Nothing else.
+- Windows first (lab PCs, PowerShell / cmd). Paths with spaces and network shares must work.
+- No frontend build step: plain JS and CSS, served and embedded as they are.
+- Reports embed the viewer at build time, so old reports keep working after an update.
+- A big query must never produce a partial report: every row exactly once, or stop with an error.
+- Version in scripts/evreport/__init__.py (VERSION); every release adds a CHANGELOG.md section.
+
+
+3. DATA MODEL (THE DB)
+----------------------
+- Each table (collection) holds one document per result. Key fields: SpecTestName (the test),
+  "Actual Value" (numeric result; text with units such as "13.15 GHz" must be parsed), ProjectName,
+  Phase, Indicator, SessionStart, UnitId, Skew, ULTSkew, ULT, BoardNumber, BoardType, NVM_REV,
+  NVM_Pre, HostName, TestName, TestEnd, UserComment, Corner, Port, Lane, Bitrate, Tj, Tamb, and
+  FILE_* columns (paths to scope images / logs on the network).
+- Field names are not consistent (Bitrate and BitRate in one table): with "case insensitive" on, a
+  field matches every spelling of it, and text values match in any case (sent as /^value$/i).
+- Category values that differ only in case (Short / SHORT) are one value in the report.
+- Limits ("SpecTable"):
+    IndicatorsMetaData, _id "<table>_<project>_<phase>": the cycle plan; names the spec and lists
+    the tests (Tests[].SpecTestName / Field = the result column of each test).
+    ADMReferenceTable[<spec>].RConfig: lower / upper limits and units per test.
+    Also: a custom CSV / XLSX (SpecTestName, Lower, Upper, Units, Column, Note; only SpecTestName
+    and one limit required), SpecLimitsLookUp_* tables, or "None" (limits from the result rows).
+- Query language (used in the GUI, configs and saved queries): rows of [OP, Field, Value];
+  OP = EQ NE MATCHES GT LT GTE LTE IN NIN EXISTS. String form: "EQ;ProjectName;ER;EQ;Phase;A0".
+  MATCHES also takes /regex/i. Default query: ProjectName ER, Phase A0, Indicator Y.
+
+
+4. ENGINE (scripts/evreport/)
+-----------------------------
+One module per concern. Keep each one focused; no module over ~800 lines.
+  config.py       defaults, deep_merge, load / from_dict / check, relative-path resolution,
+                  PRESETS for report_type quick / full. configs/template.json documents every key
+                  with "_key" comment entries next to it.
+  db.py           cached MongoClient per host (zlib, 20 s timeout), parallel reads of big queries
+                  by _id chunks, verified against the list of matching _ids.
+  query.py        query rows <-> Mongo filter, case-insensitive field expansion, string form.
+  limits.py       cycle-plan spec lookup, ADMReferenceTable, custom files, SpecLimitsLookUp.
+  model.py        DataFrame -> report data: test split / merge (e.g. Jitter_10G + Jitter_20G -> one
+                  test with a Rate part), result column per test, x groups (default Corner > Port >
+                  Lane), status pass / marginal (within 10% of a limit) / fail / NA, per-test stats.
+  colstore.py     compact column store embedded in the report (categories as codes, numbers packed),
+                  size budget details.max_kb ("auto" = 50 bytes per result, at least 2 MB).
+  slides.py       HTML of every built-in slide; setup_slides.py for setup diagrams.
+  corner_targets.py, drift.py, tempdrift.py, filescan.py, extratests.py: the optional full-cycle
+                  slides and data fixes named after them.
+  extensions.py   user .py files named in config "extensions": hooks prepare(df, cfg, log),
+                  after_model(data, info, cfg, log), slides(report), viewer(report) -> {"js","css"}.
+                  Engine overrides are undone after every build, also when it fails.
+  guicfg.py       GUI state <-> config JSON (both directions; the GUI writes a loadable config next
+                  to every report).
+  build.py        build(cfg, df=None, out=..., carry_state=...): load rows -> limits -> model ->
+                  slides -> one HTML file. report_rows() is shared with the CSV export.
+                  --carry-state copies notes, HSDs, marks, hidden / moved slides, added pages and
+                  variable charts (matched by test name) from an older report.
+  static/         app.js + app.css: the ONE viewer of both report types, and the logos.
+
+
+5. THE REPORT VIEWER (static/app.js)
+------------------------------------
+- Slide deck: arrows / wheel / Home / End; keys B bookmarks, O Options, M marked points, N notes,
+  E edit (full-cycle), F full screen, Esc closes.
+- Chart slide per test: JMP-style variability chart (nested x groups) + distribution histogram,
+  quantiles, summary statistics, capability (Cp, Cpk) against the limits. SI prefixes on the value
+  axis (13.1501G). Colour by any category (plus a second one). Draw with canvas or SVG, no library.
+- Filter bar: Skew filter by default, "+ Add filter" for any category, Results Fail / Pass, Mark,
+  Reset, Margin 10% on the Summary. Searchable pickers (type, Up / Down, Enter).
+- Zoom (box drag, hold Z; Alt+Z resets). Mark points by box (Alt+drag unmarks), Spotlight Marked,
+  Marked points pane. Click a point: its DB metadata in a fixed order, then its test fields, then the
+  other results of the same capture (config capture_key) and its FILE_ images.
+- Coverage Matrix: rows test > Corner, columns Skew > BoardType > Port > Lane; add / move / remove
+  levels; zoom and fit; cell colour = status, hatched = no results; click a cell to open its test.
+- Options pane per slide: move, Margin, Informative, Hide; list of all slides with eyes; add a
+  variable chart (any numeric stored column); add a page (text boxes, pasted pictures).
+- Save (Ctrl+S) writes all state back into the same HTML file (File System Access API, or a POST to
+  the GUI server when opened from it). Save Final writes <name>_final.html, read only.
+
+
+6. THE GUI (server.py + web/)
+-----------------------------
+Start_EV_Report.bat: find Python 3.8+ (3.10 first, then 3.8, then any; prefer one that already has
+the packages; EVQR_PYTHON overrides), install requirements on first run (optionally through a proxy:
+ask for the password hidden, never save it), start "python server.py --background" (no console
+window), open http://127.0.0.1:8765, close its own window. If another copy or version holds the
+port, stop it and start this one. Log to %TEMP%\ev_report_server_8765.log.
+
+server.py options: --background, --port, --out, --host. It restarts itself when its code changes
+(once no build is running) and the page shows "updated: reload". Stop button (local browser only).
+Builds run one at a time in a job queue with a stage strip (phase + seconds).
+JSON API: /api/ping info users user_add user_data user_save collections table_fields fields values
+check sessions spec specs upload build job csv save_report reveal shutdown.
+
+Page, three steps + Generate:
+  0. Report type: Quick / Full-cycle (only changes step 3 defaults; each type remembers its own).
+  1. Data: PRM / TMP, table list (prefixes DP CIO DV LAN PCIE USB Power PD Empty TBT Crystal; recent
+     first; any name can be typed), query builder rows <-> query string (kept in sync), suggestions
+     for fields and values, Case insensitive (on), Check query (row count + columns from the first
+     20,000 rows), sessions list (uncheck a SessionStart to drop its rows), Import CSV / XLSX,
+     Saved queries (save / load / delete / export / import), Query history.
+  2. SpecTable: Automatic / Choose a spec / Custom file / None / From config; "show the tests" list
+     with checkboxes; "Skip SpecTable tests without results" (on).
+  3. Report: x axis, slide toggles, Coverage Matrix rows / columns, Import JSON (takes the report
+     structure; data source and SpecTable only when their switches are on; settings without a control
+     are kept and listed; unreadable / relative files are warnings).
+Generate is disabled until the data step and the SpecTable choice are complete.
+After a build: open, Download (report, JSON config, Data CSV written only on request; rows kept in
+memory 30 minutes, then re-fetched), Copy agent prompt (paths of report, CSV, config and SKILL.md,
+with a "My changes:" section), Recent reports with "rebuild keeping my edits".
+Per-user data in users\<Name>\data.json and users\<Name>\reports\ (keep the newest 8). Never package
+users/.
+
+
+7. AGENT SKILL, CLIs, SETUP DIAGRAMS
+------------------------------------
+- SKILL.md (frontmatter name ev-html-report): hard rules (local only, DB read only, never edit the
+  tool's files for a user request: use the config and an extension in the user's report folder, or
+  write a change request with a .diff), first-run setup via scripts/check_setup.py (--status prints
+  READY / SETUP NEEDED; writes .setup_ok.json, invalidated by version / Python / requirements change),
+  then a one-question-at-a-time interview: table, query, x groups, result column, test merging and
+  titles, limits, slides -> config -> build -> offer setup diagrams.
+- scripts/: build_report.py, new_report.py (export + starter config), inspect_table.py (look at a
+  table, --save-csv), check_setup.py, selftest.py (offline, no DB), release.py (package
+  EV_Report_v<ver>.zip refusing without a CHANGELOG section / update --from <folder or zip> keeping
+  users/ / version / install-skill).
+- setup_diagram/: a bundled block-diagram engine. YAML setups (equipment library in
+  library/equipment.yaml, setups in setups/<table>/*.yaml with a slides.json) -> layout -> renderers
+  for SVG, PNG, HTML, draw.io and PPTX. Used by full-cycle reports; needs pyyaml.
+- configs/: template.json, a worked example (dp_tx_alpm.json), tables/<table>.json per-table
+  defaults, extensions/example_ext.py. presets/queries.json = first saved queries of a new user.
+
+
+8. QUALITY BAR
+--------------
+- scripts/selftest.py builds both report types from synthetic data (no DB) and checks: query
+  parsing, case-insensitive fields, test merging, limits from each source, status / margin, column
+  store round trip, carry-state, extensions (hooks, override undone, error message), config <-> GUI
+  round trip, and that every generated HTML is self-contained (no external URLs). Run it on Python 3.8
+  and the newest Python.
+- Performance target: ~170,000 rows x ~400 columns -> check query < 15 s, report < 60 s.
+- README.md (user guide: GUI, report, agent, CLI, config essentials table, layout), CHEATSHEET.md
+  (keys and common tasks), CHANGELOG.md.
+- Plain, short English in all user-facing text and errors. Every error says what to do next.
+
+
+9. BUILD ORDER
+--------------
+Phase 1  Engine core: config, query, db, limits, model, colstore, build with a minimal slide set,
+         viewer with one chart slide. CLI build_report.py. selftest with synthetic data.
+Phase 2  Full viewer: filters, marking, zoom, details panel, Coverage Matrix, Options pane, Save.
+Phase 3  Report types and full-cycle slides, carry-state, extensions.
+Phase 4  GUI: server.py, web/, Start_EV_Report.bat, users, jobs, CSV on request, Import JSON.
+Phase 5  SKILL.md, check_setup, new_report, inspect_table, release.py.
+Phase 6  setup_diagram engine and setups/, the optional slides (drift, temp drift, file scan,
+         corner targets), docs.
+After each phase: run selftest, open a generated report in a headless browser and check for script
+errors, update CHANGELOG.md, and tell me what was checked and what was not.
+
