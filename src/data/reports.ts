@@ -10,6 +10,7 @@ export type View =
   | 'ev-query'
   | 'ev-specs'
   | 'ev-report'
+  | 'validation'
 
 export interface Stat {
   label: string

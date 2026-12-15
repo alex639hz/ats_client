@@ -514,6 +514,215 @@
   }
 }
 
+/* Validation view: numbered step cards */
+.validation-section {
+  margin-bottom: 18px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 5px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.validation-section-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.validation-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.validation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.validation-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.validation-detail {
+  padding: 12px 16px;
+  background: var(--bg);
+  border-radius: 8px;
+  border-top: 3px solid var(--sidebar-active);
+}
+
+.validation-detail-label {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.validation-detail-value {
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Three equal columns, one per list; stacked on narrow screens. */
+.validation-intro {
+  margin: 0 0 14px;
+}
+
+.validation-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .validation-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Each group is a column: header, buttons, list. Equal structure keeps the three aligned. */
+.validation-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.validation-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.validation-group-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.validation-group-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.validation-count {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Scrollable, vertically resizable option list (drag the bottom-right corner). */
+.validation-option-list {
+  overflow-y: auto;
+  resize: vertical;
+  min-height: 30px;
+  padding-right: 4px;
+}
+
+.validation-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.validation-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.validation-toolbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 6px;
+  background: var(--border);
+}
+
+.validation-toolbar-count {
+  margin-left: auto;
+}
+
+.validation-check-cell {
+  width: 40px;
+  text-align: center;
+}
+
+.validation-check-cell input {
+  cursor: pointer;
+}
+
+.validation-table tbody tr {
+  cursor: pointer;
+}
+
+.validation-table tbody tr.validation-row-selected td {
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.validation-result-details {
+  margin-top: 18px;
+  padding: 16px 18px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.validation-result-details-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.validation-result-details-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.validation-add {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 16px 0 0;
+}
+
+.validation-add-button {
+  padding: 12px 22px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 /* DB query view */
 .dbq-section {
   margin-bottom: 28px;

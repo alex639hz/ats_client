@@ -83,6 +83,18 @@ export default function Sidebar({ active, onSelect }: SidebarProps) {
           Station panel
         </button>
       </nav>
+
+      <div className="sidebar-title sidebar-section">Validation</div>
+      <nav className="sidebar-nav">
+        <button
+          type="button"
+          className={`sidebar-item${active === 'validation' ? ' active' : ''}`}
+          aria-current={active === 'validation' ? 'page' : undefined}
+          onClick={() => onSelect('validation')}
+        >
+          Test list
+        </button>
+      </nav>
     </aside>
   )
 }

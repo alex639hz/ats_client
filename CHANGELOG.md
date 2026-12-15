@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Validation section** in the sidebar ("Test list"): pick a station (sets project, board and
+  DUT from the station), a silicon validation test, and any number of ports, lanes and corners
+  (temperature-voltage presets). "Add to list" adds one test per combination of the selected
+  ports, lanes and corners (e.g. p0, p1 × l0, l1 × c0, c1 gives 8 tests); an empty selection adds
+  no dimension. Rows can be removed or the whole list cleared. Options are demo data from
+  `src/data/validation.ts`.
+
 ## 0.1.1 — 2026-12-08
 
 ### Added

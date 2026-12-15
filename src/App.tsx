@@ -8,6 +8,8 @@ import DbQueryPanel from './components/DbQueryPanel'
 import SignInPage from './components/SignInPage'
 import StationOverview from './components/StationOverview'
 import StationPanel from './components/StationPanel'
+import ValidationPanel from './components/ValidationPanel'
+import { EMPTY_VALIDATION, type ValidationState } from './data/validation'
 import EvQueryPanel, { type QueryDraft } from './components/ev/EvQueryPanel'
 import EvSpecsPanel from './components/ev/EvSpecsPanel'
 import EvReportPanel from './components/ev/EvReportPanel'
@@ -38,6 +40,7 @@ function App() {
     rows: linked?.rows ?? [],
   }))
   const [evRequest, setEvRequest] = useState<EvQuery | null>(linked)
+  const [validation, setValidation] = useState<ValidationState>(EMPTY_VALIDATION)
 
   function buildEvReport(q: EvQuery) {
     setEvRequest({ ...q, rows: q.rows.map((r) => ({ ...r })) })
@@ -87,6 +90,8 @@ function App() {
             onSelectStation={setSelectedStationId}
           />
         )
+      case 'validation':
+        return <ValidationPanel value={validation} onChange={setValidation} />
       default:
         return (
           <ReportPanel
