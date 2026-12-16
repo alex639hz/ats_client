@@ -6,6 +6,11 @@
 - **Setup page** under Station in the sidebar: pick a station, then set its project, phase,
   board type and unit type and save. Saved setups are kept in browser storage per station
   (`ats.stationSetup`). Board and unit type options come from `station` in `src/config.json`.
+- **Instruments** on the Setup page: each row picks an instrument type and model; click a row to
+  open its VISA address, name and serial number. A station needs exactly two power supplies and
+  one DMM, and may have one thermal unit; Save stays disabled until the list meets that. Types and
+  models come from `station.instrumentTypes` in `src/config.json`. Setups saved before this get
+  the default list (2 power supplies + 1 DMM).
 - **Validation section** in the sidebar ("Test list"): pick a station (sets project, board and
   DUT from the station), a silicon validation test, and any number of ports, lanes and corners
   (temperature-voltage presets). "Add to list" adds one test per combination of the selected

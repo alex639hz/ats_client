@@ -5,7 +5,24 @@
   },
   "station": {
     "boardTypes": ["BRD-A", "BRD-B"],
-    "unitTypes": ["DUT-A", "DUT-B"]
+    "unitTypes": ["DUT-A", "DUT-B"],
+    "instrumentTypes": [
+      {
+        "type": "power_supply",
+        "label": "Power supply",
+        "models": ["Keysight E36312A", "Keysight E36313A", "Rohde & Schwarz NGP804", "Keithley 2230G-30-1"]
+      },
+      {
+        "type": "dmm",
+        "label": "DMM",
+        "models": ["Keysight 34465A", "Keysight 34470A", "Keithley DMM6500"]
+      },
+      {
+        "type": "thermal",
+        "label": "Thermal unit",
+        "models": ["inTEST ATS-750", "inTEST ATS-545", "MPI TA-5000"]
+      }
+    ]
   },
   "ev": {
     "collection": "ev_demo"

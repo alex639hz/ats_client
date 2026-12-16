@@ -4,28 +4,35 @@ import { PHASES, PROJECTS } from '../data/dbQuery'
 import {
   BOARD_TYPES,
   UNIT_TYPES,
+  defaultInstruments,
+  instrumentProblems,
   loadStationSetup,
   saveStationSetup,
   type StationSetup,
 } from '../data/stationSetup'
+import InstrumentList from './InstrumentList'
 import './StationSetup.css'
 
-const EMPTY_SETUP: StationSetup = {
-  project: PROJECTS[0] ?? '',
-  phase: PHASES[0] ?? '',
-  boardType: BOARD_TYPES[0] ?? '',
-  unitType: UNIT_TYPES[0] ?? '',
+function emptySetup(): StationSetup {
+  return {
+    project: PROJECTS[0] ?? '',
+    phase: PHASES[0] ?? '',
+    boardType: BOARD_TYPES[0] ?? '',
+    unitType: UNIT_TYPES[0] ?? '',
+    instruments: defaultInstruments(),
+  }
 }
 
-// Sets up a station: which project, phase, board type and unit type it tests.
+// Sets up a station: which project, phase, board type and unit type it tests,
+// and the instruments it tests with.
 export default function StationSetupPanel() {
   // null = not loaded yet.
   const [stationIds, setStationIds] = useState<string[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [stationId, setStationId] = useState('')
-  const [setup, setSetup] = useState<StationSetup>(EMPTY_SETUP)
+  const [setup, setSetup] = useState<StationSetup>(emptySetup)
   // The setup as last saved (or loaded) for the selected station, to detect unsaved edits.
-  const [saved, setSaved] = useState<StationSetup>(EMPTY_SETUP)
+  const [saved, setSaved] = useState<StationSetup>(() => setup)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
@@ -52,26 +59,27 @@ export default function StationSetupPanel() {
   }, [stationId, firstId])
 
   function selectStation(id: string) {
-    const loaded = loadStationSetup(id) ?? EMPTY_SETUP
+    const loaded = loadStationSetup(id) ?? emptySetup()
     setStationId(id)
     setSetup(loaded)
     setSaved(loaded)
     setMessage(null)
   }
 
-  function update<K extends keyof StationSetup>(key: K, value: string) {
+  function update<K extends keyof StationSetup>(key: K, value: StationSetup[K]) {
     setSetup((prev) => ({ ...prev, [key]: value }))
     setMessage(null)
   }
 
   function save() {
-    if (stationId === '') return
+    if (stationId === '' || problems.length > 0) return
     saveStationSetup(stationId, setup)
     setSaved(setup)
     setMessage({ ok: true, text: `Saved setup for ${stationId}.` })
   }
 
-  const dirty = (Object.keys(setup) as (keyof StationSetup)[]).some((k) => setup[k] !== saved[k])
+  const dirty = JSON.stringify(setup) !== JSON.stringify(saved)
+  const problems = instrumentProblems(setup.instruments)
 
   // Keep the selected station listed even if it has no runtime record.
   const ids =
@@ -151,6 +159,15 @@ export default function StationSetupPanel() {
           />
         </div>
 
+        <div className="setup-section">
+          <h3 className="setup-section-title">Instruments</h3>
+          <p className="setup-card-hint">
+            Two power supplies and one DMM are required; a thermal unit is optional. Click a row for its VISA
+            address.
+          </p>
+        </div>
+        <InstrumentList instruments={setup.instruments} onChange={(v) => update('instruments', v)} />
+
         <footer className="setup-footer">
           <div className="setup-message">
             {message && <span className={message.ok ? 'setup-success' : 'setup-error'}>{message.text}</span>}
@@ -166,7 +183,7 @@ export default function StationSetupPanel() {
           >
             Discard
           </button>
-          <button type="submit" className="setup-save" disabled={stationId === '' || !dirty}>
+          <button type="submit" className="setup-save" disabled={stationId === '' || !dirty || problems.length > 0}>
             Save
           </button>
         </footer>
