@@ -3,6 +3,10 @@
     "projects": ["Project A", "Project B", "Project C"],
     "phases": ["A0", "A1", "A2", "A3"]
   },
+  "station": {
+    "boardTypes": ["BRD-A", "BRD-B"],
+    "unitTypes": ["DUT-A", "DUT-B"]
+  },
   "ev": {
     "collection": "ev_demo"
   }

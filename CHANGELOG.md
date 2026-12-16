@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- **Setup page** under Station in the sidebar: pick a station, then set its project, phase,
+  board type and unit type and save. Saved setups are kept in browser storage per station
+  (`ats.stationSetup`). Board and unit type options come from `station` in `src/config.json`.
 - **Validation section** in the sidebar ("Test list"): pick a station (sets project, board and
   DUT from the station), a silicon validation test, and any number of ports, lanes and corners
   (temperature-voltage presets). "Add to list" adds one test per combination of the selected

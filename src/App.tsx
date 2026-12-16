@@ -8,6 +8,7 @@ import DbQueryPanel from './components/DbQueryPanel'
 import SignInPage from './components/SignInPage'
 import StationOverview from './components/StationOverview'
 import StationPanel from './components/StationPanel'
+import StationSetupPanel from './components/StationSetupPanel'
 import ValidationPanel from './components/ValidationPanel'
 import { EMPTY_VALIDATION, type ValidationState } from './data/validation'
 import EvQueryPanel, { type QueryDraft } from './components/ev/EvQueryPanel'
@@ -90,6 +91,8 @@ function App() {
             onSelectStation={setSelectedStationId}
           />
         )
+      case 'station-setup':
+        return <StationSetupPanel />
       case 'validation':
         return <ValidationPanel value={validation} onChange={setValidation} />
       default:
