@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import {
+  buildTestRequests,
+  loadTestsOnStation,
   loadValidationOptions,
   nextItemId,
-  simulateExecution,
   type Corner,
   type ExecutedTest,
   type ExecutionStatus,
@@ -147,7 +148,9 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
   const [error, setError] = useState<string | null>(null)
   // Ids of the list rows that are ticked. Kept only while the rows exist (see selectedIds).
   const [selected, setSelected] = useState<number[]>([])
-  const [runMessage, setRunMessage] = useState<string | null>(null)
+  const [runMessage, setRunMessage] = useState<{ text: string; isError: boolean } | null>(null)
+  // True while the tests are being sent to the server.
+  const [sending, setSending] = useState(false)
   // The executed test whose details are open, if any.
   const [openResultId, setOpenResultId] = useState<number | null>(null)
 
@@ -239,17 +242,28 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
     setSelected([])
   }
 
-  // Runs the ticked tests, or the whole list when nothing is ticked.
-  // Simulated for now: the results are added to section 5.
-  function executeTests() {
+  // Sends the ticked tests, or the whole list when nothing is ticked, to the server
+  // (POST /station/load-tests) as an array of test objects.
+  async function executeTests() {
+    if (!options || sending) return
     const targets = selectedIds.length > 0 ? value.items.filter((i) => selectedIds.includes(i.id)) : value.items
-    const runs = simulateExecution(targets, nextItemId(value.results), new Date())
-    const count = (status: ExecutionStatus) => runs.filter((r) => r.status === status).length
-    onChange({ ...value, results: [...value.results, ...runs] })
-    setRunMessage(
-      `Executed ${runs.length} test(s) (${selectedIds.length > 0 ? 'selected' : 'whole list'}): ` +
-        `${count('pass')} passed, ${count('fail')} failed, ${count('error')} error.`,
-    )
+    const tests = buildTestRequests(targets, options)
+    setSending(true)
+    setRunMessage(null)
+    try {
+      await loadTestsOnStation(tests)
+      setRunMessage({
+        text: `Sent ${tests.length} test(s) (${selectedIds.length > 0 ? 'selected' : 'whole list'}) to the server.`,
+        isError: false,
+      })
+    } catch (err) {
+      setRunMessage({
+        text: `Could not send the tests: ${err instanceof Error ? err.message : String(err)}`,
+        isError: true,
+      })
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -360,10 +374,10 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
           <button
             type="button"
             className="btn btn-primary"
-            disabled={value.items.length === 0}
-            onClick={executeTests}
+            disabled={value.items.length === 0 || sending}
+            onClick={() => void executeTests()}
           >
-            Execute tests
+            {sending ? 'Sending…' : 'Execute tests'}
           </button>
           <span className="validation-toolbar-sep" aria-hidden="true" />
           <button type="button" className="btn" disabled={value.items.length === 0} onClick={toggleAll}>
@@ -383,7 +397,7 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
           <span className="field-label validation-toolbar-count">{value.items.length} test(s)</span>
         </div>
 
-        {runMessage && <p className="success">{runMessage}</p>}
+        {runMessage && <p className={runMessage.isError ? 'error' : 'success'}>{runMessage.text}</p>}
 
         <div className="report-table-wrap">
           <table className="report-table validation-table">

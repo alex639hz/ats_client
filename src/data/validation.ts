@@ -79,24 +79,68 @@ export const EMPTY_VALIDATION: ValidationState = {
   results: [],
 }
 
-// Simulated run: about 85% pass, 12% fail, 3% error, with a duration of 5 to 120 seconds.
-// Replace with results from the test framework when execution is connected.
-export function simulateExecution(targets: ValidationItem[], startId: number, now: Date): ExecutedTest[] {
-  return targets.map((item, index) => {
-    const roll = Math.random()
-    const status: ExecutionStatus = roll < 0.85 ? 'pass' : roll < 0.97 ? 'fail' : 'error'
+// One test as sent to the server. Station and corner details are resolved here so the
+// server gets everything it needs to run the test without another lookup.
+export interface TestRequest {
+  station: string
+  project: string | null
+  board: string | null
+  dut: string | null
+  test: string
+  test_name: string
+  port: string | null
+  lane: string | null
+  corner: Corner | null
+}
+
+// Builds the test objects for the given list items, in list order.
+export function buildTestRequests(items: ValidationItem[], options: ValidationOptions): TestRequest[] {
+  return items.map((item) => {
+    const station = options.stations.find((s) => s.id === item.station)
+    const test = options.tests.find((t) => t.id === item.test)
+    const corner = item.corner === null ? null : (options.corners.find((c) => c.name === item.corner) ?? null)
     return {
-      id: startId + index,
       station: item.station,
+      project: station?.project ?? null,
+      board: station?.board ?? null,
+      dut: station?.dut ?? null,
       test: item.test,
+      test_name: test?.name ?? item.test,
       port: item.port,
       lane: item.lane,
-      corner: item.corner,
-      status,
-      durationS: 5 + Math.floor(Math.random() * 116),
-      finishedAt: now.toISOString(),
+      corner,
     }
   })
+}
+
+// Sends the tests to the server with POST /station/load_tests (ats_server: station_api.py),
+// which saves them to configs/new_tests.json. The browser hits
+// /framework/*, which the Vite dev server proxies to FRAMEWORK_URL (see vite.config.ts).
+// Returns the server's response body (parsed JSON, or raw text when it is not JSON).
+export async function loadTestsOnStation(tests: TestRequest[]): Promise<unknown> {
+  let res: Response
+  try {
+    res = await fetch('/framework/station/load_tests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(tests),
+    })
+  } catch {
+    throw new Error('Could not reach the server. Is the framework server running?')
+  }
+  const text = await res.text()
+  let body: unknown = text
+  try {
+    body = text ? JSON.parse(text) : null
+  } catch {
+    // non-JSON response; keep raw text
+  }
+  if (!res.ok) {
+    const raw = body && typeof body === 'object' && 'detail' in body ? (body as { detail: unknown }).detail : text
+    const detail = typeof raw === 'string' ? raw : JSON.stringify(raw)
+    throw new Error(detail || `HTTP ${res.status}. Is the framework server running?`)
+  }
+  return body
 }
 
 const DEMO_OPTIONS: ValidationOptions = {
