@@ -4,6 +4,7 @@ export interface RuntimeRecord {
   start_time: string
   last_ping: string
   station_id?: string
+  is_validating?: boolean
 }
 
 // A station counts as alive if its last heartbeat is newer than this.
