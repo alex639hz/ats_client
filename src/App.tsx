@@ -1,10 +1,7 @@
 import { useState } from 'react'
 import Header from './components/Header'
-import ContextSelector from './components/ContextSelector'
 import Sidebar from './components/Sidebar'
-import ReportPanel from './components/ReportPanel'
 import RecordsPanel from './components/RecordsPanel'
-import DbQueryPanel from './components/DbQueryPanel'
 import SignInPage from './components/SignInPage'
 import StationOverview from './components/StationOverview'
 import StationPanel from './components/StationPanel'
@@ -30,7 +27,7 @@ function queryFromHash(): EvQuery | null {
 function App() {
   const [linked] = useState(queryFromHash)
   const [user, setUser] = useState<User | null>(null)
-  const [activeView, setActiveView] = useState<View>(linked ? 'ev-report' : 'overview')
+  const [activeView, setActiveView] = useState<View>(linked ? 'ev-report' : 'ev-query')
   const [project, setProject] = useState(linked?.project ?? PROJECTS[0] ?? '')
   const [phase, setPhase] = useState(linked?.phase ?? PHASES[0] ?? '')
   const [date, setDate] = useState<DateRange>(() => (linked?.date ? { ...linked.date } : { from: today(), to: '' }))
@@ -60,8 +57,6 @@ function App() {
 
   function renderMain() {
     switch (activeView) {
-      case 'db-query':
-        return <DbQueryPanel project={project} phase={phase} date={date} />
       case 'ev-query':
         return (
           <EvQueryPanel
@@ -95,24 +90,6 @@ function App() {
         return <StationSetupPanel />
       case 'validation':
         return <ValidationPanel value={validation} onChange={setValidation} />
-      default:
-        return (
-          <ReportPanel
-            report={activeView}
-            controls={
-              activeView === 'overview' ? (
-                <ContextSelector
-                  project={project}
-                  phase={phase}
-                  date={date}
-                  onProjectChange={setProject}
-                  onPhaseChange={setPhase}
-                  onDateChange={setDate}
-                />
-              ) : undefined
-            }
-          />
-        )
     }
   }
 

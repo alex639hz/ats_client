@@ -9,6 +9,8 @@ export interface CheckResult {
   limit: number
   filter_preview: string
   spec_names: { spec_name: string; count: number; has_spec: boolean; spec_errors: number }[]
+  // The first matching documents (sorted by start_time), each as a raw JSON string.
+  records: string[]
 }
 
 export interface FieldsResult {

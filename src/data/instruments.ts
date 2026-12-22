@@ -1,5 +1,4 @@
-// Instruments of the bench behind the framework API (ats_server: instrument_api.py,
-// GET /instruments). The browser hits /framework/*, which the Vite dev server proxies
+// Instruments of the bench behind the framework API (GET /station/instruments). The browser hits /framework/*, which the Vite dev server proxies
 // to FRAMEWORK_URL (see vite.config.ts).
 export interface Instrument {
   label: string
@@ -31,7 +30,7 @@ function parseInstrument(value: unknown, index: number): Instrument {
 
 // The API has no station parameter: it returns the instruments of the server's own bench.
 export async function fetchInstruments(signal?: AbortSignal): Promise<Instrument[]> {
-  const res = await fetch('/framework/instruments', { cache: 'no-store', signal })
+  const res = await fetch('/framework/station/instruments', { cache: 'no-store', signal })
   const text = await res.text()
   let body: unknown
   try {

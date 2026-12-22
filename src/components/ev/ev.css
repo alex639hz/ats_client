@@ -588,6 +588,29 @@ circle.ev-mark[class*='ev-dot'] {
 .ev-details pre {
   margin-top: 12px;
 }
+.ev-records {
+  margin-top: 16px;
+}
+.ev-record-list {
+  margin-top: 12px;
+  padding-left: 48px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.ev-record-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.12);
+}
+.ev-record-list li:last-child {
+  border-bottom: none;
+}
+.ev-record-list li::marker {
+  color: #64748b;
+}
+.ev-record-list code {
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}
 .ev-notice {
   word-break: break-all;
 }

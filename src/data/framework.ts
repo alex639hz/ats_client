@@ -8,13 +8,18 @@ export const VALIDATOR_LABEL = 'validator'
 
 export type ValidationAction = 'start' | 'stop' | 'terminate'
 
-// POST /station/{action}/validator on the station control API (ats_station api_control.py).
+// Station control API (ats_station api_control.py): start is POST /station/start-validate,
+// the other actions are POST /station/{action}/validator.
 // The station id is not part of the URL yet: like every /framework call, this goes to the one
 // server FRAMEWORK_URL points at.
+function validationCommandUrl(action: ValidationAction): string {
+  return action === 'start' ? '/framework/station/start-validate' : `/framework/station/${action}/${VALIDATOR_LABEL}`
+}
+
 export async function sendValidationCommand(action: ValidationAction, _stationId: string): Promise<unknown> {
   let res: Response
   try {
-    res = await fetch(`/framework/station/${action}/${VALIDATOR_LABEL}`, { method: 'POST' })
+    res = await fetch(validationCommandUrl(action), { method: 'POST' })
   } catch {
     throw new Error('Could not reach the server. Is the framework server running?')
   }

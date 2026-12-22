@@ -380,6 +380,27 @@ export default function EvQueryPanel(props: Props) {
               </table>
             </div>
           )}
+          {check.records.length > 0 && (
+            <details className="ev-details ev-records" open>
+              <summary>
+                Received records
+                <span className="ev-muted">
+                  {' '}
+                  ({check.records.length < check.count
+                    ? `first ${check.records.length.toLocaleString('en-US')} of ${check.count.toLocaleString('en-US')}`
+                    : check.records.length.toLocaleString('en-US')}
+                  , raw JSON)
+                </span>
+              </summary>
+              <ol className="ev-json ev-record-list">
+                {check.records.map((r, i) => (
+                  <li key={i}>
+                    <code>{r}</code>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
         </section>
       )}
 

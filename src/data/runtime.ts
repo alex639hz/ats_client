@@ -8,7 +8,7 @@ export interface RuntimeRecord {
 }
 
 // A station counts as alive if its last heartbeat is newer than this.
-export const ALIVE_WINDOW_MS = 5_000
+export const ALIVE_WINDOW_MS = 10_000
 
 export function isAlive(record: RuntimeRecord): boolean {
   const ping = Date.parse(record.last_ping)

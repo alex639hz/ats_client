@@ -4,7 +4,7 @@
 //   GET  /api/ev/specs                          spec files in specs/ with their problems
 //   GET  /api/ev/fields?source=db|demo          field names for suggestions
 //   GET  /api/ev/values?source=&field=&q=       distinct values of a field for suggestions
-//   POST /api/ev/check   { query }              matching count + spec_names found
+//   POST /api/ev/check   { query }              matching count + spec_names found + first records as raw JSON
 //   POST /api/ev/report  { query }              verified documents for the report
 //
 // Settings (environment variables): MONGO_URL, MONGO_DB (see runtimeApi.ts),
@@ -47,6 +47,8 @@ function collectionName(): string {
 }
 const SPECS_DIR = path.resolve(process.env.EV_SPECS_DIR ?? 'specs')
 const MAX_DOCS = Number(process.env.EV_MAX_DOCS ?? 20000)
+// How many matching documents the check returns as raw JSON for the Query page.
+const SAMPLE_DOCS = 100
 const SCHEMA_FILE = 'spec.schema.json'
 
 // A message the user can act on; sent as a 400 instead of a 500.
@@ -337,11 +339,18 @@ export async function handleEvRequest(req: IncomingMessage, res: ServerResponse)
       const q = parseQueryOrThrow(await readJson(req))
       const filter = toMongoFilter(q)
       const source = getSource(q.source)
-      const [count, specCounts, specs] = await Promise.all([source.count(filter), source.specCounts(filter), loadSpecs()])
+      const [count, specCounts, specs, sample] = await Promise.all([
+        source.count(filter),
+        source.specCounts(filter),
+        loadSpecs(),
+        source.find(filter, SAMPLE_DOCS),
+      ])
       send(res, 200, {
         source: source.label,
         count,
         limit: MAX_DOCS,
+        // ObjectId and Date serialize to their hex / ISO strings.
+        records: sample.map((d) => JSON.stringify(d)),
         filter_preview: filterPreview(filter, q.source === 'demo' ? 'demo' : collectionName()),
         spec_names: specCounts.map((s) => {
           const info = specs.find((x) => x.spec_name === s.spec_name)
