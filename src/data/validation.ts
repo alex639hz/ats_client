@@ -1,3 +1,5 @@
+import { stationRequest } from './stationHttp.ts'
+
 // Options and list model for the Validation view.
 // Demo data for now: loadValidationOptions() is the single place to replace with real
 // sources (stations from the runtime / station config, tests and corners from the DB).
@@ -113,32 +115,40 @@ export function buildTestRequests(items: ValidationItem[], options: ValidationOp
   })
 }
 
-// Sends the tests to the server with POST /station/load_tests (ats_server: station_api.py),
-// which saves them to configs/new_tests.json. The browser hits
-// /framework/*, which the Vite dev server proxies to FRAMEWORK_URL (see vite.config.ts).
-// Returns the server's response body (parsed JSON, or raw text when it is not JSON).
-export async function loadTestsOnStation(tests: TestRequest[]): Promise<unknown> {
-  let res: Response
-  try {
-    res = await fetch('/framework/station/load_tests', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(tests),
-    })
-  } catch {
-    throw new Error('Could not reach the server. Is the framework server running?')
+// The station's answer to load_tests: how many tests it saved, and the file it wrote.
+export interface LoadTestsResult {
+  saved: number
+  path: string
+}
+
+function isLoadTestsResult(body: unknown): body is LoadTestsResult {
+  if (!body || typeof body !== 'object') return false
+  const { saved, path } = body as Record<string, unknown>
+  return typeof saved === 'number' && typeof path === 'string'
+}
+
+// Saves the test suite on the station with POST /station/load_tests (ats_station: api_config.py),
+// which writes it to configs/testers.json. Each call replaces the whole suite; the station runs
+// it later with POST /station/start-validate (startValidation() in framework.ts).
+// Every "test" must be the name of a tester module on the station (its file name without .py).
+// The station does not check the content here, so a successful save does not mean the suite can
+// run: start-validate reports unknown testers. An empty list is refused here, since it would
+// erase the saved suite.
+export async function loadTestsOnStation(tests: TestRequest[]): Promise<LoadTestsResult> {
+  if (tests.length === 0) {
+    throw new Error('There are no tests to send. Sending an empty list would erase the tests saved on the station.')
   }
-  const text = await res.text()
-  let body: unknown = text
-  try {
-    body = text ? JSON.parse(text) : null
-  } catch {
-    // non-JSON response; keep raw text
+  const missing = tests.findIndex((t) => typeof t.test !== 'string' || t.test === '')
+  if (missing !== -1) {
+    throw new Error(`Test #${missing + 1} has no test id.`)
   }
-  if (!res.ok) {
-    const raw = body && typeof body === 'object' && 'detail' in body ? (body as { detail: unknown }).detail : text
-    const detail = typeof raw === 'string' ? raw : JSON.stringify(raw)
-    throw new Error(detail || `HTTP ${res.status}. Is the framework server running?`)
+  const body = await stationRequest('/framework/station/load_tests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(tests),
+  })
+  if (!isLoadTestsResult(body)) {
+    throw new Error('The server did not confirm the save (unexpected response).')
   }
   return body
 }

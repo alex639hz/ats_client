@@ -1,5 +1,7 @@
 // Calls to the test framework API. The browser hits /framework/*, which the
 // Vite dev server proxies to FRAMEWORK_URL (see vite.config.ts).
+import { stationRequest } from './stationHttp.ts'
+
 export type FrameworkAction = 'start' | 'stop'
 
 // Label of the station procedure that runs the loaded tests (ats_station heartbeat_proc.py
@@ -17,25 +19,15 @@ function validationCommandUrl(action: ValidationAction): string {
 }
 
 export async function sendValidationCommand(action: ValidationAction, _stationId: string): Promise<unknown> {
-  let res: Response
-  try {
-    res = await fetch(validationCommandUrl(action), { method: 'POST' })
-  } catch {
-    throw new Error('Could not reach the server. Is the framework server running?')
-  }
-  const text = await res.text()
-  let body: unknown = text
-  try {
-    body = text ? JSON.parse(text) : null
-  } catch {
-    // non-JSON response; keep raw text
-  }
-  if (!res.ok) {
-    const raw = body && typeof body === 'object' && 'detail' in body ? (body as { detail: unknown }).detail : text
-    const detail = typeof raw === 'string' ? raw : JSON.stringify(raw)
-    throw new Error(detail || `HTTP ${res.status}`)
-  }
-  return body
+  // No body: start-validate runs the suite saved with load_tests (see validation.ts).
+  return stationRequest(validationCommandUrl(action), { method: 'POST' })
+}
+
+// POST /station/start-validate: runs the suite last saved with loadTestsOnStation().
+// Success only means the run was queued; it says nothing about results. On any error the
+// station starts nothing.
+export async function startValidation(): Promise<void> {
+  await sendValidationCommand('start', '')
 }
 
 export async function sendFrameworkCommand(action: FrameworkAction, test = 'dut_test'): Promise<unknown> {
