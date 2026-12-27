@@ -1,4 +1,6 @@
-import { PHASES, PROJECTS, type DateRange } from '../data/dbQuery'
+import { useEffect } from 'react'
+import { PHASES, type DateRange } from '../data/dbQuery'
+import { useStationsList } from '../data/stations'
 
 interface ContextSelectorProps {
   project: string
@@ -18,6 +20,11 @@ export default function ContextSelector({
   onPhaseChange,
   onDateChange,
 }: ContextSelectorProps) {
+  const { projects } = useStationsList()
+  // Nothing chosen yet (the list was still loading): take the first project.
+  useEffect(() => {
+    if (project === '' && projects.length > 0) onProjectChange(projects[0])
+  }, [project, projects, onProjectChange])
   return (
     <div className="context-selector">
       <select
@@ -27,7 +34,7 @@ export default function ContextSelector({
         value={project}
         onChange={(e) => onProjectChange(e.target.value)}
       >
-        {PROJECTS.map((p) => (
+        {projects.map((p) => (
           <option key={p} value={p}>
             {p}
           </option>

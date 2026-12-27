@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sendFrameworkCommand, type FrameworkAction } from '../data/framework'
-import { fetchRuntimeRecords, formatTimestamp, getStationId, isAlive, type RuntimeRecord } from '../data/runtime'
+import { formatTimestamp, getStationId, isAlive } from '../data/runtime'
+import { loadStations, stationIdsOf, useStationsList } from '../data/stations'
 import InstrumentsView from './InstrumentsView'
 import LogView from './LogView'
 
@@ -16,30 +17,14 @@ const STATUS_POLL_MS = 2_000
 export default function StationPanel({ stationId, onSelectStation }: StationPanelProps) {
   const [pending, setPending] = useState<FrameworkAction | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-  // null = not loaded yet.
-  const [records, setRecords] = useState<RuntimeRecord[] | null>(null)
-  const [statusError, setStatusError] = useState<string | null>(null)
+  // The global stations_list; null = not loaded yet.
+  const { list, loaded, error: statusError } = useStationsList()
+  const records = loaded ? list : null
 
+  // Keep stations_list fresh while this panel is open.
   useEffect(() => {
-    let cancelled = false
-    async function refresh() {
-      try {
-        const docs = await fetchRuntimeRecords()
-        if (cancelled) return
-        setRecords(docs)
-        setStatusError(null)
-      } catch (err) {
-        if (cancelled) return
-        setStatusError(err instanceof Error ? err.message : 'Could not load runtime records.')
-      }
-    }
-
-    void refresh()
-    const timer = setInterval(() => void refresh(), STATUS_POLL_MS)
-    return () => {
-      cancelled = true
-      clearInterval(timer)
-    }
+    const timer = setInterval(() => void loadStations().catch(() => {}), STATUS_POLL_MS)
+    return () => clearInterval(timer)
   }, [])
 
   // Records come sorted by last_ping, newest first.
@@ -49,7 +34,7 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
   }, [stationId, defaultId, onSelectStation])
 
   // Sorted by id so the selector order does not change with every heartbeat.
-  const stationIds = [...new Set((records ?? []).map(getStationId))].sort()
+  const stationIds = stationIdsOf(records ?? [])
   // Keep the selected station listed even if it has no runtime record.
   if (stationId !== null && !stationIds.includes(stationId)) stationIds.unshift(stationId)
   const record = records?.find((r) => getStationId(r) === stationId)
@@ -78,9 +63,9 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
       </div>
 
       <div className="records-toolbar">
-        <label htmlFor="station-select" className="field-label">
+        {/* {<label htmlFor="station-select" className="field-label">
           Station
-        </label>
+        </label>} */}
         <select
           id="station-select"
           className="select"
@@ -115,23 +100,18 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
         </button>
       </div>
 
+      <div style={{ marginBottom: 16 }}>
+        {records === null && statusError === null ? (
+          <span className="field-label">Checking…</span>
+        ) : (
+          <span className={`status-badge status-${connected ? 'connected' : 'disconnected'}`}>
+            {connected ? 'Connected' : 'Disconnected'}
+          </span>
+        )}
+      </div>
+
       {message && <p className={message.ok ? 'success' : 'error'}>{message.text}</p>}
       {statusError && <p className="error">Status check failed: {statusError}</p>}
-
-      <div className="stats">
-        <div className="stat-card">
-          <div className="stat-label">Status</div>
-          <div className="stat-value">
-            {records === null && statusError === null ? (
-              <span className="field-label">Checking…</span>
-            ) : (
-              <span className={`status-badge status-${connected ? 'connected' : 'disconnected'}`}>
-                {connected ? 'Connected' : 'Disconnected'}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
 
       <div className="stat-card">
         <dl className="info-grid">

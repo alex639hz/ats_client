@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { sendValidationCommand, type ValidationAction } from '../data/framework'
-import { fetchRuntimeRecords, formatTimestamp, getStationId, isAlive, type RuntimeRecord } from '../data/runtime'
+import { formatTimestamp, getProject, getStationId, isAlive, stationDetailRows } from '../data/runtime'
+import { loadStations, useStationsList } from '../data/stations'
 
 interface StationOverviewProps {
   onOpenStation: (id: string) => void
@@ -53,8 +54,20 @@ const ACTION_PENDING: Record<ValidationAction, string> = {
 }
 
 export default function StationOverview({ onOpenStation }: StationOverviewProps) {
-  const [records, setRecords] = useState<RuntimeRecord[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // The global stations_list; null = not loaded yet.
+  const { list, projects, loaded, error } = useStationsList()
+  // '' = all projects.
+  const [projectFilter, setProjectFilter] = useState('')
+  const records = loaded ? (projectFilter === '' ? list : list.filter((r) => getProject(r) === projectFilter)) : null
+  // Station ids whose details section is open.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  function toggleExpanded(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null)
 
   // Station id -> the command in flight for it, so each row's buttons lock on their own.
@@ -72,14 +85,10 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
     let cancelled = false
     async function refresh() {
       try {
-        const docs = await fetchRuntimeRecords()
-        if (cancelled) return
-        setRecords(docs)
-        setFetchedAt(new Date())
-        setError(null)
-      } catch (err) {
-        if (cancelled) return
-        setError(err instanceof Error ? err.message : 'Could not load runtime records.')
+        await loadStations()
+        if (!cancelled) setFetchedAt(new Date())
+      } catch {
+        // The error is exposed through useStationsList().
       }
     }
 
@@ -160,6 +169,20 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
       </div>
 
       <div className="records-toolbar">
+        <select
+          className="select"
+          title="Project"
+          aria-label="Filter by project"
+          value={projectFilter}
+          onChange={(e) => setProjectFilter(e.target.value)}
+        >
+          <option value="">All projects</option>
+          {projects.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
         {fetchedAt && (
           <span className="field-label">Updated {fetchedAt.toLocaleTimeString([], { hourCycle: 'h23' })}</span>
         )}
@@ -195,14 +218,13 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                   <th>Started</th>
                   <th>Last ping</th>
                   <th>Status</th>
-                  <th>Station Control</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {records.length === 0 ? (
                   <tr>
-                    <td colSpan={6}>No stations found in the runtime collection.</td>
+                    <td colSpan={5}>{projectFilter === '' ? 'No stations found in the runtime collection.' : `No stations for project ${projectFilter}.`}</td>
                   </tr>
                 ) : (
                   records.map((r) => {
@@ -218,9 +240,21 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                     const busy = cmd?.action
                     const offline = status === 'disconnected'
                     const elapsed = cmd ? `${Math.max(0, Math.floor((now - cmd.since) / 1000))}s` : ''
+                    const open = expanded.has(id)
                     return (
-                      <tr key={r._id}>
-                        <td>{id}</td>
+                      <Fragment key={r._id}>
+                      <tr
+                        className="station-row"
+                        onClick={() => toggleExpanded(id)}
+                        aria-expanded={open}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td>
+                          <span aria-hidden="true" style={{ display: 'inline-block', width: '1.2em' }}>
+                            {open ? '▾' : '▸'}
+                          </span>
+                          {id}
+                        </td>
                         <td title={r.start_time}>{formatTimestamp(r.start_time)}</td>
                         <td title={r.last_ping}>{formatTimestamp(r.last_ping)}</td>
                         <td>
@@ -237,47 +271,71 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                           )}
                         </td>
                         <td>
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className={`btn ${validating ? 'btn-danger' : 'btn-primary'}`}
-                              disabled={offline || busy !== undefined}
-                              onClick={() => void runValidationCommand(id, validating ? 'stop' : 'start')}
-                            >
-                              {busy === 'start' || busy === 'stop' ? (
-                                <>
-                                  <span className="spinner" aria-hidden="true" />
-                                  {ACTION_PENDING[busy]}
-                                </>
-                              ) : validating ? (
-                                'Stop'
-                              ) : (
-                                'Start'
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-danger"
-                              disabled={offline || busy !== undefined}
-                              onClick={() => void runValidationCommand(id, 'terminate')}
-                            >
-                              {busy === 'terminate' ? (
-                                <>
-                                  <span className="spinner" aria-hidden="true" />
-                                  {ACTION_PENDING.terminate}
-                                </>
-                              ) : (
-                                'Terminate'
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                        <td>
-                          <button type="button" className="btn" onClick={() => onOpenStation(id)}>
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onOpenStation(id)
+                            }}
+                          >
                             Open
                           </button>
                         </td>
                       </tr>
+                      {open && (
+                        <tr className="station-details">
+                          <td colSpan={5}>
+                            {stationDetailRows(r).length === 0 && (
+                              <p className="field-label">No station details recorded.</p>
+                            )}
+                            <dl className="station-details-grid" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 16px', margin: '0 0 12px' }}>
+                              {stationDetailRows(r).map((row) => (
+                                <Fragment key={row.label}>
+                                  <dt className="field-label">{row.label}</dt>
+                                  <dd style={{ margin: 0 }}>{row.value}</dd>
+                                </Fragment>
+                              ))}
+                            </dl>
+                            <div className="field-label">Station control</div>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className={`btn ${validating ? 'btn-danger' : 'btn-primary'}`}
+                                disabled={offline || busy !== undefined}
+                                onClick={() => void runValidationCommand(id, validating ? 'stop' : 'start')}
+                              >
+                                {busy === 'start' || busy === 'stop' ? (
+                                  <>
+                                    <span className="spinner" aria-hidden="true" />
+                                    {ACTION_PENDING[busy]}
+                                  </>
+                                ) : validating ? (
+                                  'Stop'
+                                ) : (
+                                  'Start'
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger"
+                                disabled={offline || busy !== undefined}
+                                onClick={() => void runValidationCommand(id, 'terminate')}
+                              >
+                                {busy === 'terminate' ? (
+                                  <>
+                                    <span className="spinner" aria-hidden="true" />
+                                    {ACTION_PENDING.terminate}
+                                  </>
+                                ) : (
+                                  'Terminate'
+                                )}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </Fragment>
                     )
                   })
                 )}

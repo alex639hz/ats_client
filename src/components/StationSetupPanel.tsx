@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { fetchRuntimeRecords, getStationId } from '../data/runtime'
-import { PHASES, PROJECTS } from '../data/dbQuery'
+import { useEffect, useMemo, useState } from 'react'
+import { projects_list, stationIdsOf, useStationsList } from '../data/stations'
+import { PHASES } from '../data/dbQuery'
 import {
   BOARD_TYPES,
   UNIT_TYPES,
@@ -15,7 +15,7 @@ import './StationSetup.css'
 
 function emptySetup(): StationSetup {
   return {
-    project: PROJECTS[0] ?? '',
+    project: projects_list[0] ?? '',
     phase: PHASES[0] ?? '',
     boardType: BOARD_TYPES[0] ?? '',
     unitType: UNIT_TYPES[0] ?? '',
@@ -26,31 +26,14 @@ function emptySetup(): StationSetup {
 // Sets up a station: which project, phase, board type and unit type it tests,
 // and the instruments it tests with.
 export default function StationSetupPanel() {
-  // null = not loaded yet.
-  const [stationIds, setStationIds] = useState<string[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // From the global stations_list; null = not loaded yet.
+  const { list, projects, loaded, error: loadError } = useStationsList()
+  const stationIds = useMemo(() => (loaded ? stationIdsOf(list) : null), [loaded, list])
   const [stationId, setStationId] = useState('')
   const [setup, setSetup] = useState<StationSetup>(emptySetup)
   // The setup as last saved (or loaded) for the selected station, to detect unsaved edits.
   const [saved, setSaved] = useState<StationSetup>(() => setup)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    fetchRuntimeRecords()
-      .then((docs) => {
-        if (cancelled) return
-        setStationIds([...new Set(docs.map(getStationId))].sort())
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        setLoadError(err instanceof Error ? err.message : 'Could not load stations.')
-        setStationIds([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // Pick the first station once the list is loaded.
   const firstId = stationIds?.[0] ?? ''
@@ -143,7 +126,7 @@ export default function StationSetupPanel() {
         </div>
 
         <div className="setup-grid">
-          <SetupField label="Project" value={setup.project} options={PROJECTS} onChange={(v) => update('project', v)} />
+          <SetupField label="Project" value={setup.project} options={projects} onChange={(v) => update('project', v)} />
           <SetupField label="Phase" value={setup.phase} options={PHASES} onChange={(v) => update('phase', v)} />
           <SetupField
             label="Board type"

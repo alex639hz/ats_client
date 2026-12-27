@@ -12,8 +12,9 @@ import EvQueryPanel, { type QueryDraft } from './components/ev/EvQueryPanel'
 import EvSpecsPanel from './components/ev/EvSpecsPanel'
 import EvReportPanel from './components/ev/EvReportPanel'
 import { type View } from './data/reports'
-import { PHASES, PROJECTS, today, type DateRange } from './data/dbQuery'
+import { PHASES, today, type DateRange } from './data/dbQuery'
 import { decodeQuery, encodeQuery, type EvQuery } from './ev/query'
+import { projects_list } from './data/stations'
 import { type User } from './data/users'
 import './App.css'
 import './components/ev/ev.css'
@@ -28,7 +29,7 @@ function App() {
   const [linked] = useState(queryFromHash)
   const [user, setUser] = useState<User | null>(null)
   const [activeView, setActiveView] = useState<View>(linked ? 'ev-report' : 'ev-query')
-  const [project, setProject] = useState(linked?.project ?? PROJECTS[0] ?? '')
+  const [project, setProject] = useState(linked?.project ?? projects_list[0] ?? '')
   const [phase, setPhase] = useState(linked?.phase ?? PHASES[0] ?? '')
   const [date, setDate] = useState<DateRange>(() => (linked?.date ? { ...linked.date } : { from: today(), to: '' }))
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null)

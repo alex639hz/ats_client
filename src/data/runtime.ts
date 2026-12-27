@@ -5,6 +5,8 @@ export interface RuntimeRecord {
   last_ping: string
   station_id?: string
   is_validating?: boolean
+  // Details of the station, written by the station engine (free-form key/value pairs).
+  station?: Record<string, unknown>
 }
 
 // A station counts as alive if its last heartbeat is newer than this.
@@ -20,6 +22,14 @@ export function isAlive(record: RuntimeRecord): boolean {
 // Station id of a runtime record; _id holds the same value and covers records without station_id.
 export function getStationId(record: RuntimeRecord): string {
   return record.station_id ?? record._id
+}
+
+// Project the station works on: station.project.name in the runtime record. '' when it names none.
+export function getProject(record: RuntimeRecord): string {
+  const project = record.station?.project
+  const name =
+    project !== null && typeof project === 'object' ? (project as { name?: unknown }).name : undefined
+  return typeof name === 'string' ? name.trim() : ''
 }
 
 // Today's timestamps show only the time; older ones also show the date (local time).
@@ -41,4 +51,30 @@ export async function fetchRuntimeRecords(): Promise<RuntimeRecord[]> {
     throw new Error(body?.error ?? `HTTP ${res.status}`)
   }
   return body.records
+}
+
+// Flattens the record's 'station' field into label/value rows for display. Nested objects become
+// dotted labels (e.g. 'os.name'); arrays and other values are shown as text.
+export function stationDetailRows(record: RuntimeRecord): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = []
+  function walk(value: unknown, path: string) {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      const entries = Object.entries(value as Record<string, unknown>)
+      if (entries.length > 0) {
+        for (const [k, v] of entries) walk(v, path ? `${path}.${k}` : k)
+        return
+      }
+    }
+    const text =
+      value === null || value === undefined
+        ? '—'
+        : typeof value === 'object'
+          ? JSON.stringify(value)
+          : String(value)
+    rows.push({ label: path, value: text })
+  }
+  const station = record.station as unknown
+  if (station !== null && typeof station === 'object') walk(station, '')
+  else if (station !== undefined && station !== null) rows.push({ label: 'station', value: String(station) })
+  return rows
 }
