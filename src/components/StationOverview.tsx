@@ -234,7 +234,10 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
 
   // Judge liveness as of the moment the records were fetched (keeps render pure).
   // const now = (new Date()).getTime()
-  const alive = records ? records.filter((r) => isAlive(r)).length : 0
+  // The stats cards count the whole list, before any filter.
+  const alive = list.filter((r) => isAlive(r)).length
+  // Online stations that are validating right now.
+  const working = list.filter((r) => isAlive(r) && r.is_validating === true).length
 
   return (
     <div>
@@ -249,75 +252,115 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
         <p className="field-label">{error ? 'Could not load stations.' : 'Loading stations…'}</p>
       ) : (
         <>
-          <div className="stats">
-            <div className="stat-card">
-              <div className="stat-label">Stations</div>
-              <div className="stat-value">{records.length}</div>
+          <section className="control-section" aria-label="Total status">
+            <div className="control-section-header">
+              <h2 className="control-section-title">Total status</h2>
+              {fetchedAt && (
+                <span className="field-label" title={`Last updated ${fetchedAt.toLocaleTimeString([], { hourCycle: 'h23' })}`}>
+                  Updated {formatElapsed(fetchedAt.toISOString(), now)} ago
+                </span>
+              )}
             </div>
-            <div className="stat-card">
-              <div className="stat-label">Online</div>
-              <div className="stat-value">{alive}</div>
+            <div className="stats">
+              <div className="stat-card">
+                <div className="stat-label">Stations</div>
+                <div className="stat-value">{list.length}</div>
+              </div>
+              <div className="stat-card" title="Online stations that are validating right now">
+                <div className="stat-label">Working</div>
+                <div className="stat-value">{working}</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Online</div>
+                <div className="stat-value">{alive}</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Offline</div>
+                <div className="stat-value">{list.length - alive}</div>
+              </div>
             </div>
-            <div className="stat-card">
-              <div className="stat-label">Offline</div>
-              <div className="stat-value">{records.length - alive}</div>
-            </div>
-          </div>
+          </section>
 
           <div className="station-panels">
-            <section className="control-section" aria-label="Station list">
-              <div className="control-section-header">
+            <div className="station-panels-left">
+              <section className="control-section" aria-label="Station list">
                 <h2 className="control-section-title">Station list</h2>
-                {fetchedAt && (
-                  <span className="field-label" title={`Last updated ${fetchedAt.toLocaleTimeString([], { hourCycle: 'h23' })}`}>
-                    Updated {formatElapsed(fetchedAt.toISOString(), now)} ago
-                  </span>
+                <div className="control-section-body">
+                  <div className="control-group" role="group" aria-label="Project">
+                    <label className="field-label" htmlFor="station-project-filter">
+                      Project
+                    </label>
+                    <select
+                      id="station-project-filter"
+                      className="select"
+                      value={projectFilter}
+                      onChange={(e) => setProjectFilter(e.target.value)}
+                    >
+                      <option value="">All projects</option>
+                      {projects.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="control-group control-group-stacked" role="group" aria-label="Status filters">
+                    <label className="field-label check-option" title="Hide stations that are offline">
+                      <input
+                        type="checkbox"
+                        checked={onlineOnly}
+                        onChange={(e) => setOnlineOnly(e.target.checked)}
+                      />
+                      Show online only
+                    </label>
+                    <label className="field-label check-option" title="Show only stations that are working (validating)">
+                      <input
+                        type="checkbox"
+                        checked={workingOnly}
+                        onChange={(e) => setWorkingOnly(e.target.checked)}
+                      />
+                      Show working only
+                    </label>
+                  </div>
+                </div>
+                {error && (
+                  <p className="error" style={{ margin: '10px 0 0' }}>
+                    Error: {error}
+                  </p>
                 )}
-              </div>
-              <div className="control-section-body">
-                <div className="control-group" role="group" aria-label="Project">
-                  <label className="field-label" htmlFor="station-project-filter">
-                    Project
-                  </label>
-                  <select
-                    id="station-project-filter"
-                    className="select"
-                    value={projectFilter}
-                    onChange={(e) => setProjectFilter(e.target.value)}
-                  >
-                    <option value="">All projects</option>
-                    {projects.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
+              </section>
+
+              <section className="control-section" aria-label="Item selection">
+                <div className="control-section-header">
+                  <h2 className="control-section-title">Item selection</h2>
+                  <span className="field-label">
+                    {selectedRecords.length} of {shown.length} selected
+                  </span>
                 </div>
-                <div className="control-group control-group-stacked" role="group" aria-label="Status filters">
-                  <label className="field-label check-option" title="Hide stations that are offline">
-                    <input
-                      type="checkbox"
-                      checked={onlineOnly}
-                      onChange={(e) => setOnlineOnly(e.target.checked)}
-                    />
-                    Show online only
-                  </label>
-                  <label className="field-label check-option" title="Show only stations that are working (validating)">
-                    <input
-                      type="checkbox"
-                      checked={workingOnly}
-                      onChange={(e) => setWorkingOnly(e.target.checked)}
-                    />
-                    Show working only
-                  </label>
+                <div className="control-section-body">
+                  <div className="control-group" role="group" aria-label="Selection">
+                    <button
+                      type="button"
+                      className="btn"
+                      title="Select all stations in the list"
+                      disabled={visibleIds.length === 0}
+                      onClick={() => setSelected(new Set(visibleIds))}
+                    >
+                      Select all
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      title="Clear the selection"
+                      disabled={selectedRecords.length === 0}
+                      onClick={() => setSelected(new Set())}
+                    >
+                      Unselect all
+                    </button>
+                  </div>
                 </div>
-              </div>
-              {error && (
-                <p className="error" style={{ margin: '10px 0 0' }}>
-                  Error: {error}
-                </p>
-              )}
-            </section>
+              </section>
+            </div>
 
             <section className="control-section" aria-label="Station control">
               <div className="control-section-header">
@@ -360,42 +403,12 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
             </section>
           </div>
 
-          <section className="control-section" aria-label="Item selection">
-            <h2 className="control-section-title">Item selection</h2>
-            <div className="control-section-body">
-              <div className="control-group" role="group" aria-label="Selection">
-                <button
-                  type="button"
-                  className="btn"
-                  title="Select all stations in the list"
-                  disabled={visibleIds.length === 0}
-                  onClick={() => setSelected(new Set(visibleIds))}
-                >
-                  Select all
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  title="Clear the selection"
-                  disabled={selectedRecords.length === 0}
-                  onClick={() => setSelected(new Set())}
-                >
-                  Unselect all
-                </button>
-                <span className="field-label">
-                  {selectedRecords.length} of {shown.length} selected
-                </span>
-              </div>
-            </div>
-          </section>
-
           <div className="report-table-wrap">
             <table className="report-table">
               <thead>
                 <tr>
                   <th aria-label="Selected"></th>
                   <th>Station ID</th>
-                  <th>Started</th>
                   <th>Last ping</th>
                   <th>Status</th>
                   <th></th>
@@ -405,7 +418,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
               <tbody>
                 {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>{onlineOnly || workingOnly
+                    <td colSpan={6}>{onlineOnly || workingOnly
                       ? 'No stations match the list options.'
                       : projectFilter === ''
                         ? 'No stations found in the runtime collection.'
@@ -452,7 +465,6 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                         <td>
                           {id}
                         </td>
-                        <td title={formatTimestamp(r.start_time)}>{formatElapsed(r.start_time, now)} ago</td>
                         <td title={formatTimestamp(r.last_ping)}>{formatElapsed(r.last_ping, now)} ago</td>
                         <td>
                           {cmd ? (
@@ -476,7 +488,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                               onOpenStation(id)
                             }}
                           >
-                            Open
+                            Open Station Panel
                           </button>
                         </td>
                         <td className="accordion-cell">
@@ -485,7 +497,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                       </tr>
                       {open && (
                         <tr className="station-details">
-                          <td colSpan={7}>
+                          <td colSpan={6}>
                             {(() => {
                               const rows = stationDetailRows(r)
                               const project = rows
@@ -498,6 +510,22 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                                   <section className="station-section" aria-label="Main details">
                                     <h3 className="station-section-title">Main details</h3>
                                     <DetailGrid rows={main} empty="No station details recorded." />
+                                  </section>
+                                  <section className="station-section" aria-label="Timing">
+                                    <h3 className="station-section-title">Timing</h3>
+                                    <DetailGrid
+                                      rows={[
+                                        {
+                                          label: 'started',
+                                          value: `${formatElapsed(r.start_time, now)} ago (${formatTimestamp(r.start_time)})`,
+                                        },
+                                        {
+                                          label: 'last_ping',
+                                          value: `${formatElapsed(r.last_ping, now)} ago (${formatTimestamp(r.last_ping)})`,
+                                        },
+                                      ]}
+                                      empty=""
+                                    />
                                   </section>
                                   <section className="station-section" aria-label="Project details">
                                     <h3 className="station-section-title">Project</h3>

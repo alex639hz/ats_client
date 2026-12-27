@@ -1039,3 +1039,19 @@
 .check-option input {
   margin: 0;
 }
+
+/* Left column of the station panels: Station list above Item selection. */
+.station-panels-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.station-panels-left > .control-section {
+  margin-bottom: 0;
+}
+
+/* The stats cards inside the Total status section need no extra bottom space. */
+.control-section > .stats {
+  margin-bottom: 0;
+}
