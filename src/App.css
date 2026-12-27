@@ -608,6 +608,11 @@
   max-width: 360px;
 }
 
+/* In this column layout .field-label's align-self: center would centre the field name. */
+.validation-field .field-label {
+  align-self: flex-start;
+}
+
 .validation-custom-test {
   margin-top: 12px;
 }
@@ -744,6 +749,15 @@
 
 .validation-table tbody tr.validation-row-selected td {
   background: rgba(59, 130, 246, 0.1);
+}
+
+/* The rectangle drawn while box-selecting rows. */
+.validation-select-box {
+  position: fixed;
+  z-index: 10;
+  border: 1px solid #3b82f6;
+  background: rgba(59, 130, 246, 0.15);
+  pointer-events: none;
 }
 
 .validation-result-details {

@@ -4,6 +4,7 @@ import {
   loadTestsOnStation,
   loadValidationOptions,
   nextItemId,
+  stationsFromRuntime,
   type Corner,
   type ExecutedTest,
   type ExecutionStatus,
@@ -13,6 +14,8 @@ import {
   type ValidationState,
 } from '../data/validation'
 import { startValidation } from '../data/framework'
+import { loadStations, useStationsList } from '../data/stations'
+import { useBoxSelect } from './useBoxSelect'
 
 interface ValidationPanelProps {
   value: ValidationState
@@ -150,10 +153,17 @@ const STATUS_BADGE: Record<ExecutionStatus, { label: string; className: string }
 }
 
 export default function ValidationPanel({ value, onChange }: ValidationPanelProps) {
-  const [options, setOptions] = useState<ValidationOptions | null>(null)
+  const [loadedOptions, setOptions] = useState<Omit<ValidationOptions, 'stations'> | null>(null)
+  // The global stations_list, refreshed when this view opens.
+  const { list, loaded: stationsLoaded, error: stationsError } = useStationsList()
+  useEffect(() => {
+    // A failure is exposed through useStationsList().
+    void loadStations().catch(() => {})
+  }, [])
   const [error, setError] = useState<string | null>(null)
   // Ids of the list rows that are ticked. Kept only while the rows exist (see selectedIds).
   const [selected, setSelected] = useState<number[]>([])
+  const boxSelect = useBoxSelect(selected, setSelected)
   const [runMessage, setRunMessage] = useState<{ text: string; isError: boolean } | null>(null)
   // The station request in progress, if any. Both buttons are disabled while one runs.
   const [busy, setBusy] = useState<'save' | 'start' | null>(null)
@@ -186,7 +196,7 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
     </div>
   )
 
-  if (options === null) {
+  if (loadedOptions === null) {
     return (
       <div>
         {header}
@@ -195,6 +205,7 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
     )
   }
 
+  const options: ValidationOptions = { ...loadedOptions, stations: stationsFromRuntime(list) }
   const station = options.stations.find((s) => s.id === value.station)
   const testName = (id: string) => options.tests.find((t) => t.id === id)?.name ?? id
   const stationDetails = (id: string) => options.stations.find((s) => s.id === id)
@@ -330,7 +341,9 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
             disabled={options.stations.length === 0}
             onChange={(e) => patch({ station: e.target.value })}
           >
-            <option value="">Select a station</option>
+            <option value="">
+              {options.stations.length > 0 ? 'Select a station' : stationsLoaded ? 'No stations' : 'Loading…'}
+            </option>
             {options.stations.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.id}
@@ -338,20 +351,21 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
             ))}
           </select>
         </div>
+        {stationsError && <p className="error">Could not load stations: {stationsError}</p>}
 
         {station ? (
           <div className="validation-details">
             <div className="validation-detail">
               <div className="validation-detail-label">Project</div>
-              <div className="validation-detail-value">{station.project}</div>
+              <div className="validation-detail-value">{station.project ?? '—'}</div>
             </div>
             <div className="validation-detail">
               <div className="validation-detail-label">Board</div>
-              <div className="validation-detail-value">{station.board}</div>
+              <div className="validation-detail-value">{station.board ?? '—'}</div>
             </div>
             <div className="validation-detail">
               <div className="validation-detail-label">DUT</div>
-              <div className="validation-detail-value">{station.dut}</div>
+              <div className="validation-detail-value">{station.dut ?? '—'}</div>
             </div>
           </div>
         ) : (
@@ -488,7 +502,11 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
           <p className="field-label">The list or station changed since the last save. Save again before starting.</p>
         )}
 
-        <div className="report-table-wrap">
+        {value.items.length > 0 && (
+          <p className="field-label">Drag a box over rows to select them. Hold Ctrl or Shift to add to the selection.</p>
+        )}
+        <div className="report-table-wrap" {...boxSelect.handlers}>
+          {boxSelect.box && <div className="validation-select-box" style={boxSelect.box} />}
           <table className="report-table validation-table">
             <thead>
               <tr>
@@ -524,6 +542,7 @@ export default function ValidationPanel({ value, onChange }: ValidationPanelProp
                   return (
                     <tr
                       key={item.id}
+                      data-box-id={item.id}
                       className={isSelected ? 'validation-row-selected' : undefined}
                       onClick={() => toggleRow(item.id)}
                     >

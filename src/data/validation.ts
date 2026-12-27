@@ -1,15 +1,30 @@
+import { getProject, getStationId, type RuntimeRecord } from './runtime.ts'
 import { stationRequest } from './stationHttp.ts'
+import { stationIdsOf } from './stations.ts'
 
 // Options and list model for the Validation view.
-// Demo data for now: loadValidationOptions() is the single place to replace with real
-// sources (stations from the runtime / station config, tests and corners from the DB).
+// Stations come from the fetched station list (stationsFromRuntime()). The rest is demo data for
+// now: loadValidationOptions() is the single place to replace with real sources (tests and
+// corners from the DB).
 
 // A station defines which project, board and DUT its tests run on.
+// null = the station's runtime record does not name it.
 export interface Station {
   id: string
-  project: string
-  board: string
-  dut: string
+  project: string | null
+  board: string | null
+  dut: string | null
+}
+
+// The selectable stations, one per station id. Records come newest first, so a station's details
+// are those of its latest record. Board and DUT are station.project.board and .unit.
+export function stationsFromRuntime(records: RuntimeRecord[]): Station[] {
+  return stationIdsOf(records).map((id) => {
+    const record = records.find((r) => getStationId(r) === id)!
+    const project = record.station?.project as { board?: unknown; unit?: unknown } | null | undefined
+    const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null)
+    return { id, project: text(getProject(record)), board: text(project?.board), dut: text(project?.unit) }
+  })
 }
 
 // A silicon validation test.
@@ -153,12 +168,7 @@ export async function loadTestsOnStation(tests: TestRequest[]): Promise<LoadTest
   return body
 }
 
-const DEMO_OPTIONS: ValidationOptions = {
-  stations: [
-    { id: 'station-01', project: 'Project A', board: 'BRD-A0-01', dut: 'DUT-A-001' },
-    { id: 'station-02', project: 'Project A', board: 'BRD-A0-02', dut: 'DUT-A-002' },
-    { id: 'station-03', project: 'Project B', board: 'BRD-B1-01', dut: 'DUT-B-001' },
-  ],
+const DEMO_OPTIONS: Omit<ValidationOptions, 'stations'> = {
   tests: [
     { id: 'pcie_rx_margin', name: 'PCIe RX margin' },
     { id: 'usb_tx_eye', name: 'USB TX eye' },
@@ -175,8 +185,8 @@ const DEMO_OPTIONS: ValidationOptions = {
   ],
 }
 
-// Resolves the options the selectors are filled from. Demo data for now.
-export function loadValidationOptions(): Promise<ValidationOptions> {
+// Resolves the options the other selectors are filled from. Demo data for now.
+export function loadValidationOptions(): Promise<Omit<ValidationOptions, 'stations'>> {
   return Promise.resolve(DEMO_OPTIONS)
 }
 
