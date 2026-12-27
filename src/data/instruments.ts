@@ -8,6 +8,14 @@ export interface Instrument {
   address?: string
   virtual?: boolean
   voltage?: number
+  connected?: boolean // false = offline; missing counts as connected
+  active?: boolean // power/output is activated
+  // Live readings, shown in the station panel when the server reports them.
+  measured_voltage?: number // V: DMM and power supply
+  measured_current?: number // A: power supply
+  temperature?: number // °C: thermal unit
+  setpoint?: number // °C: thermal unit
+  sensor?: 'junction' | 'ambient' // thermal unit: which sensor is read
 }
 
 function parseInstrument(value: unknown, index: number): Instrument {

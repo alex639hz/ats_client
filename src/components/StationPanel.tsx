@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sendFrameworkCommand, type FrameworkAction } from '../data/framework'
-import { formatTimestamp, getStationId, isAlive } from '../data/runtime'
+import { formatElapsed, formatTimestamp, getStationId, isAlive } from '../data/runtime'
 import { loadStations, stationIdsOf, useStationsList } from '../data/stations'
+import StationDetails from './StationDetails'
 import InstrumentsView from './InstrumentsView'
 import LogView from './LogView'
 
@@ -20,6 +21,13 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
   // The global stations_list; null = not loaded yet.
   const { list, loaded, error: statusError } = useStationsList()
   const records = loaded ? list : null
+
+  // Ticks every second so the elapsed times in the details keep counting between polls.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Keep stations_list fresh while this panel is open.
   useEffect(() => {
@@ -113,16 +121,23 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
       {message && <p className={message.ok ? 'success' : 'error'}>{message.text}</p>}
       {statusError && <p className="error">Status check failed: {statusError}</p>}
 
-      <div className="stat-card">
+      <div className="stat-card" style={{ marginBottom: 16 }}>
         <dl className="info-grid">
           <dt>Station ID</dt>
           <dd>{stationId ?? '—'}</dd>
           <dt>Started</dt>
-          <dd>{record ? formatTimestamp(record.start_time) : '—'}</dd>
+          <dd>{record ? `${formatElapsed(record.start_time, now)} ago (${formatTimestamp(record.start_time)})` : '—'}</dd>
           <dt>Last ping</dt>
-          <dd>{record ? formatTimestamp(record.last_ping) : '—'}</dd>
+          <dd>{record ? `${formatElapsed(record.last_ping, now)} ago (${formatTimestamp(record.last_ping)})` : '—'}</dd>
         </dl>
       </div>
+
+      {record && (
+        <section className="control-section" aria-label="Station details">
+          <h2 className="control-section-title">Station details</h2>
+          <StationDetails record={record} now={now} />
+        </section>
+      )}
 
       {stationId !== null && <InstrumentsView key={stationId} stationId={stationId} />}
       {stationId !== null && <LogView key={`log-${stationId}`} stationId={stationId} />}

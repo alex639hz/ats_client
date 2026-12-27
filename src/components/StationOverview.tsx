@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { sendValidationCommand, type ValidationAction } from '../data/framework'
-import { formatElapsed, formatTimestamp, getProject, getStationId, isAlive, stationDetailRows } from '../data/runtime'
+import { formatElapsed, formatTimestamp, getProject, getStationId, isAlive } from '../data/runtime'
+import StationDetails from './StationDetails'
 import Toast from './Toast'
 import { loadStations, useStationsList } from '../data/stations'
 
@@ -52,21 +53,6 @@ const ACTION_PENDING: Record<ValidationAction, string> = {
   start: 'Starting…',
   stop: 'Stopping…',
   terminate: 'Terminating…',
-}
-
-// Label/value pairs as a two-column grid.
-function DetailGrid({ rows, empty }: { rows: { label: string; value: string }[]; empty: string }) {
-  if (rows.length === 0) return <p className="field-label">{empty}</p>
-  return (
-    <dl className="station-details-grid">
-      {rows.map((row) => (
-        <Fragment key={row.label}>
-          <dt className="field-label">{row.label}</dt>
-          <dd>{row.value}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  )
 }
 
 export default function StationOverview({ onOpenStation }: StationOverviewProps) {
@@ -362,9 +348,9 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
               </section>
             </div>
 
-            <section className="control-section" aria-label="Station control">
+            <section className="control-section" aria-label="Group control">
               <div className="control-section-header">
-                <h2 className="control-section-title">Station control</h2>
+                <h2 className="control-section-title">Group Control</h2>
                 <span className="field-label" title="Start, Stop and Terminate act on the selected stations">
                   {selectedRecords.length} selected
                 </span>
@@ -498,39 +484,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                       {open && (
                         <tr className="station-details">
                           <td colSpan={6}>
-                            {(() => {
-                              const rows = stationDetailRows(r)
-                              const project = rows
-                                .filter((row) => row.label.startsWith('project.') || row.label === 'project')
-                                .map((row) => ({ ...row, label: row.label.replace(/^project\.?/, '') || 'project' }))
-                              const main = rows.filter((row) => !(row.label.startsWith('project.') || row.label === 'project'))
-                              if (!main.some((row) => row.label === 'station_id')) main.unshift({ label: 'station_id', value: id })
-                              return (
-                                <div className="station-sections">
-                                  <section className="station-section" aria-label="Main details">
-                                    <h3 className="station-section-title">Main details</h3>
-                                    <DetailGrid rows={main} empty="No station details recorded." />
-                                  </section>
-                                  <section className="station-section" aria-label="Timing">
-                                    <h3 className="station-section-title">Timing</h3>
-                                    <DetailGrid
-                                      rows={[
-                                        {
-                                          label: 'started',
-                                          value: `${formatElapsed(r.start_time, now)} ago (${formatTimestamp(r.start_time)})`,
-                                        },
-                                        {
-                                          label: 'last_ping',
-                                          value: `${formatElapsed(r.last_ping, now)} ago (${formatTimestamp(r.last_ping)})`,
-                                        },
-                                      ]}
-                                      empty=""
-                                    />
-                                  </section>
-                                  <section className="station-section" aria-label="Project details">
-                                    <h3 className="station-section-title">Project</h3>
-                                    <DetailGrid rows={project} empty="No project assigned." />
-                                  </section>
+                            <StationDetails record={r} now={now}>
                                   <section className="station-section" aria-label="Station control">
                                     <h3 className="station-section-title">Control</h3>
                                     <div className="row-actions">
@@ -570,9 +524,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                                       </button>
                                     </div>
                                   </section>
-                                </div>
-                              )
-                            })()}
+                            </StationDetails>
                           </td>
                         </tr>
                       )}
