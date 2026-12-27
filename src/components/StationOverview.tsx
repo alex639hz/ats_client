@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { sendValidationCommand, type ValidationAction } from '../data/framework'
-import { formatTimestamp, getProject, getStationId, isAlive, stationDetailRows } from '../data/runtime'
+import { formatElapsed, formatTimestamp, getProject, getStationId, isAlive, stationDetailRows } from '../data/runtime'
+import Toast from './Toast'
 import { loadStations, useStationsList } from '../data/stations'
 
 interface StationOverviewProps {
@@ -53,6 +54,21 @@ const ACTION_PENDING: Record<ValidationAction, string> = {
   terminate: 'Terminating…',
 }
 
+// Label/value pairs as a two-column grid.
+function DetailGrid({ rows, empty }: { rows: { label: string; value: string }[]; empty: string }) {
+  if (rows.length === 0) return <p className="field-label">{empty}</p>
+  return (
+    <dl className="station-details-grid">
+      {rows.map((row) => (
+        <Fragment key={row.label}>
+          <dt className="field-label">{row.label}</dt>
+          <dd>{row.value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+}
+
 export default function StationOverview({ onOpenStation }: StationOverviewProps) {
   // The global stations_list; null = not loaded yet.
   const { list, projects, loaded, error } = useStationsList()
@@ -68,6 +84,15 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
       return next
     })
   }
+  // Station ids ticked in the list.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null)
 
   // Station id -> the command in flight for it, so each row's buttons lock on their own.
@@ -78,6 +103,12 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
   // Ticks every second while a command is pending, for the elapsed-time label and the timeout.
   const [now, setNow] = useState(() => Date.now())
   const waiting = Object.keys(pending).length > 0
+
+  // Tick every second so the elapsed times keep counting between polls.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Polls every POLL_MS, or every WAITING_POLL_MS while a command waits for confirmation.
   // Re-runs (and so refreshes at once) when waiting starts or ends.
@@ -136,9 +167,12 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
     }
   }, [records, now, pending])
 
-  async function runValidationCommand(stationId: string, action: ValidationAction) {
+  const dismissMessage = useCallback(() => setMessage(null), [])
+
+  async function runValidationCommand(stationId: string, action: ValidationAction, confirmed = false) {
     if (
       action === 'terminate' &&
+      !confirmed &&
       !window.confirm(`Terminate the validation on ${stationId}? The current run is ended, not paused.`)
     ) {
       return
@@ -155,6 +189,37 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
       setMessage({ ok: false, text: `${stationId}: could not ${action} the validation: ${text}` })
       setPending(({ [stationId]: _, ...rest }) => rest)
     }
+  }
+
+  // Stations the control section acts on: the ticked ones that are in the current list.
+  const visibleIds = records ? records.map(getStationId) : []
+  const selectedRecords = records ? records.filter((r) => selected.has(getStationId(r))) : []
+  // A command goes to every selected station that is connected, not busy, and not already in the
+  // wanted state (start skips running stations, stop skips stations that are not running).
+  function eligible(action: ValidationAction): string[] {
+    return selectedRecords
+      .filter((r) => {
+        const id = getStationId(r)
+        if (!isAlive(r) || pending[id] !== undefined) return false
+        const validating = r.is_validating === true
+        if (action === 'start') return !validating
+        if (action === 'stop') return validating
+        return true
+      })
+      .map(getStationId)
+  }
+  function runForSelected(action: ValidationAction) {
+    const ids = eligible(action)
+    if (ids.length === 0) return
+    if (
+      action === 'terminate' &&
+      !window.confirm(
+        `Terminate the validation on ${ids.length} station(s): ${ids.join(', ')}? The current runs are ended, not paused.`,
+      )
+    ) {
+      return
+    }
+    for (const id of ids) void runValidationCommand(id, action, true)
   }
 
   // Judge liveness as of the moment the records were fetched (keeps render pure).
@@ -189,7 +254,7 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
         {error && <span className="field-label">Error: {error}</span>}
       </div>
 
-      {message && <p className={message.ok ? 'success' : 'error'}>{message.text}</p>}
+      <Toast message={message} onDismiss={dismissMessage} />
 
       {records === null ? (
         <p className="field-label">{error ? 'Could not load stations.' : 'Loading stations…'}</p>
@@ -210,21 +275,79 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
             </div>
           </div>
 
+          <section className="control-section" aria-label="Station control">
+            <h2 className="control-section-title">Station control</h2>
+            <div className="control-section-body">
+              <div className="control-group" role="group" aria-label="Selection">
+                <button
+                  type="button"
+                  className="btn"
+                  title="Select all stations in the list"
+                  disabled={visibleIds.length === 0}
+                  onClick={() => setSelected(new Set(visibleIds))}
+                >
+                  Select all
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  title="Clear the selection"
+                  disabled={selectedRecords.length === 0}
+                  onClick={() => setSelected(new Set())}
+                >
+                  Unselect all
+                </button>
+                <span className="field-label">{selectedRecords.length} selected</span>
+              </div>
+              <div className="control-group" role="group" aria-label="Validation control">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  title="Start/continue validation"
+                  disabled={eligible('start').length === 0}
+                  onClick={() => runForSelected('start')}
+                >
+                  Start
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  title="Pause validation"
+                  disabled={eligible('stop').length === 0}
+                  onClick={() => runForSelected('stop')}
+                >
+                  Stop
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  title="Terminate validation"
+                  disabled={eligible('terminate').length === 0}
+                  onClick={() => runForSelected('terminate')}
+                >
+                  Terminate
+                </button>
+              </div>
+            </div>
+          </section>
+
           <div className="report-table-wrap">
             <table className="report-table">
               <thead>
                 <tr>
+                  <th aria-label="Selected"></th>
                   <th>Station ID</th>
                   <th>Started</th>
                   <th>Last ping</th>
                   <th>Status</th>
+                  <th></th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {records.length === 0 ? (
                   <tr>
-                    <td colSpan={5}>{projectFilter === '' ? 'No stations found in the runtime collection.' : `No stations for project ${projectFilter}.`}</td>
+                    <td colSpan={7}>{projectFilter === '' ? 'No stations found in the runtime collection.' : `No stations for project ${projectFilter}.`}</td>
                   </tr>
                 ) : (
                   records.map((r) => {
@@ -247,16 +370,28 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                         className="station-row"
                         onClick={() => toggleExpanded(id)}
                         aria-expanded={open}
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                            e.preventDefault()
+                            toggleExpanded(id)
+                          }
+                        }}
                         style={{ cursor: 'pointer' }}
                       >
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select station ${id}`}
+                            checked={selected.has(id)}
+                            onChange={() => toggleSelected(id)}
+                          />
+                        </td>
                         <td>
-                          <span aria-hidden="true" style={{ display: 'inline-block', width: '1.2em' }}>
-                            {open ? '▾' : '▸'}
-                          </span>
                           {id}
                         </td>
-                        <td title={r.start_time}>{formatTimestamp(r.start_time)}</td>
-                        <td title={r.last_ping}>{formatTimestamp(r.last_ping)}</td>
+                        <td title={formatTimestamp(r.start_time)}>{formatElapsed(r.start_time, now)} ago</td>
+                        <td title={formatTimestamp(r.last_ping)}>{formatElapsed(r.last_ping, now)} ago</td>
                         <td>
                           {cmd ? (
                             <span
@@ -282,56 +417,72 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                             Open
                           </button>
                         </td>
+                        <td className="accordion-cell">
+                          <span className={`accordion-arrow${open ? ' open' : ''}`} aria-hidden="true" />
+                        </td>
                       </tr>
                       {open && (
                         <tr className="station-details">
-                          <td colSpan={5}>
-                            {stationDetailRows(r).length === 0 && (
-                              <p className="field-label">No station details recorded.</p>
-                            )}
-                            <dl className="station-details-grid" style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '4px 16px', margin: '0 0 12px' }}>
-                              {stationDetailRows(r).map((row) => (
-                                <Fragment key={row.label}>
-                                  <dt className="field-label">{row.label}</dt>
-                                  <dd style={{ margin: 0 }}>{row.value}</dd>
-                                </Fragment>
-                              ))}
-                            </dl>
-                            <div className="field-label">Station control</div>
-                            <div className="row-actions">
-                              <button
-                                type="button"
-                                className={`btn ${validating ? 'btn-danger' : 'btn-primary'}`}
-                                disabled={offline || busy !== undefined}
-                                onClick={() => void runValidationCommand(id, validating ? 'stop' : 'start')}
-                              >
-                                {busy === 'start' || busy === 'stop' ? (
-                                  <>
-                                    <span className="spinner" aria-hidden="true" />
-                                    {ACTION_PENDING[busy]}
-                                  </>
-                                ) : validating ? (
-                                  'Stop'
-                                ) : (
-                                  'Start'
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-danger"
-                                disabled={offline || busy !== undefined}
-                                onClick={() => void runValidationCommand(id, 'terminate')}
-                              >
-                                {busy === 'terminate' ? (
-                                  <>
-                                    <span className="spinner" aria-hidden="true" />
-                                    {ACTION_PENDING.terminate}
-                                  </>
-                                ) : (
-                                  'Terminate'
-                                )}
-                              </button>
-                            </div>
+                          <td colSpan={7}>
+                            {(() => {
+                              const rows = stationDetailRows(r)
+                              const project = rows
+                                .filter((row) => row.label.startsWith('project.') || row.label === 'project')
+                                .map((row) => ({ ...row, label: row.label.replace(/^project\.?/, '') || 'project' }))
+                              const main = rows.filter((row) => !(row.label.startsWith('project.') || row.label === 'project'))
+                              if (!main.some((row) => row.label === 'station_id')) main.unshift({ label: 'station_id', value: id })
+                              return (
+                                <div className="station-sections">
+                                  <section className="station-section" aria-label="Main details">
+                                    <h3 className="station-section-title">Main details</h3>
+                                    <DetailGrid rows={main} empty="No station details recorded." />
+                                  </section>
+                                  <section className="station-section" aria-label="Project details">
+                                    <h3 className="station-section-title">Project</h3>
+                                    <DetailGrid rows={project} empty="No project assigned." />
+                                  </section>
+                                  <section className="station-section" aria-label="Station control">
+                                    <h3 className="station-section-title">Control</h3>
+                                    <div className="row-actions">
+                                      <button
+                                        type="button"
+                                        className={`btn ${validating ? 'btn-danger' : 'btn-primary'}`}
+                                        title={validating ? 'Pause validation' : 'Start/continue validation'}
+                                        disabled={offline || busy !== undefined}
+                                        onClick={() => void runValidationCommand(id, validating ? 'stop' : 'start')}
+                                      >
+                                        {busy === 'start' || busy === 'stop' ? (
+                                          <>
+                                            <span className="spinner" aria-hidden="true" />
+                                            {ACTION_PENDING[busy]}
+                                          </>
+                                        ) : validating ? (
+                                          'Stop'
+                                        ) : (
+                                          'Start'
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn btn-danger"
+                                        title="Terminate validation"
+                                        disabled={offline || busy !== undefined}
+                                        onClick={() => void runValidationCommand(id, 'terminate')}
+                                      >
+                                        {busy === 'terminate' ? (
+                                          <>
+                                            <span className="spinner" aria-hidden="true" />
+                                            {ACTION_PENDING.terminate}
+                                          </>
+                                        ) : (
+                                          'Terminate'
+                                        )}
+                                      </button>
+                                    </div>
+                                  </section>
+                                </div>
+                              )
+                            })()}
                           </td>
                         </tr>
                       )}

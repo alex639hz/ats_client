@@ -850,3 +850,148 @@
   font-size: 14px;
   color: var(--muted);
 }
+
+/* Station overview: the selection + control section above the station list. */
+.control-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.control-section-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.control-section-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Station overview: the sections inside an expanded station row. */
+.station-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.station-section {
+  background: #eceef2;
+  border: 1px solid #d3d7de;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.station-section-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.station-details-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.station-details-grid dd {
+  margin: 0;
+}
+
+/* Station overview: every station's header row is light blue; its details area stays unshaded. */
+.report-table tbody tr.station-row > td {
+  background: #e6f0fb;
+}
+
+.report-table tbody tr.station-row:hover > td {
+  background: #d9e8f9;
+}
+
+/* Station overview accordion: arrow at the right end of the header row. */
+.accordion-cell {
+  width: 40px;
+  text-align: center;
+}
+
+.accordion-arrow {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.accordion-arrow.open {
+  transform: rotate(-135deg);
+}
+
+/* Toast: an alert sliding in from the top of the screen. */
+.toast-host {
+  position: fixed;
+  top: 16px;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 12px 18px;
+  border: 1px solid;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  animation: toast-in 0.25s ease-out;
+}
+
+.toast-ok {
+  background: #e7f6ec;
+  border-color: #86d19b;
+  color: #166534;
+}
+
+.toast-error {
+  background: #fdecec;
+  border-color: #f0a0a0;
+  color: #991b1b;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

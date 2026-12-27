@@ -42,6 +42,21 @@ export function formatTimestamp(value: string): string {
     : date.toLocaleString([], { hourCycle: 'h23' })
 }
 
+// How long ago a timestamp was, e.g. '5s', '3m 20s', '2h 5m', '1d 4h'. '—' when unparseable.
+export function formatElapsed(value: string, now: number = Date.now()): string {
+  const time = Date.parse(value)
+  if (Number.isNaN(time)) return '—'
+  const total = Math.max(0, Math.floor((now - time) / 1000))
+  const d = Math.floor(total / 86400)
+  const h = Math.floor((total % 86400) / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const sec = total % 60
+  if (d > 0) return `${d}d ${h}h`
+  if (h > 0) return `${h}h ${m}m`
+  if (m > 0) return `${m}m ${sec}s`
+  return `${sec}s`
+}
+
 export async function fetchRuntimeRecords(): Promise<RuntimeRecord[]> {
   const res = await fetch('/api/runtime')
   const body = (await res.json().catch(() => null)) as
