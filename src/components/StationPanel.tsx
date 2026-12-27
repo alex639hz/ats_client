@@ -105,7 +105,7 @@ export default function StationPanel({ stationId, onSelectStation }: StationPane
           <span className="field-label">Checking…</span>
         ) : (
           <span className={`status-badge status-${connected ? 'connected' : 'disconnected'}`}>
-            {connected ? 'Connected' : 'Disconnected'}
+            {connected ? 'Online' : 'Offline'}
           </span>
         )}
       </div>

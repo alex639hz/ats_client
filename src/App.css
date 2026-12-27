@@ -995,3 +995,47 @@
     opacity: 1;
   }
 }
+
+/* Station overview: Station list (left) and Station control (right) side by side. */
+.station-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.station-panels > .control-section {
+  margin-bottom: 0;
+}
+
+.control-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.control-section-header .control-section-title {
+  margin: 0;
+}
+
+/* A group of options listed one under the other. */
+.control-group-stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* A checkbox with its text: the boxes of stacked options line up on the left edge. */
+.check-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  cursor: pointer;
+}
+
+.check-option input {
+  margin: 0;
+}

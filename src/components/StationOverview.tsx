@@ -16,9 +16,9 @@ const POLL_MS = 5_000
 type StationStatus = 'disconnected' | 'processing' | 'idle'
 
 const STATUS_LABELS: Record<StationStatus, string> = {
-  disconnected: 'Disconnected',
-  processing: 'Processing',
-  idle: 'Idle',
+  disconnected: 'Offline',
+  processing: 'Working',
+  idle: 'Online',
 }
 
 // Polling while a command waits for the station to confirm it.
@@ -74,6 +74,9 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
   const { list, projects, loaded, error } = useStationsList()
   // '' = all projects.
   const [projectFilter, setProjectFilter] = useState('')
+  // Station list options: hide offline stations / show only stations that are working.
+  const [onlineOnly, setOnlineOnly] = useState(false)
+  const [workingOnly, setWorkingOnly] = useState(false)
   const records = loaded ? (projectFilter === '' ? list : list.filter((r) => getProject(r) === projectFilter)) : null
   // Station ids whose details section is open.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -191,9 +194,16 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
     }
   }
 
+  // The stations in the list: the project's stations that pass the Station list options.
+  const shown = records
+    ? records.filter(
+        (r) =>
+          (!onlineOnly || isAlive(r)) && (!workingOnly || (isAlive(r) && r.is_validating === true)),
+      )
+    : []
   // Stations the control section acts on: the ticked ones that are in the current list.
-  const visibleIds = records ? records.map(getStationId) : []
-  const selectedRecords = records ? records.filter((r) => selected.has(getStationId(r))) : []
+  const visibleIds = shown ? shown.map(getStationId) : []
+  const selectedRecords = shown ? shown.filter((r) => selected.has(getStationId(r))) : []
   // A command goes to every selected station that is connected, not busy, and not already in the
   // wanted state (start skips running stations, stop skips stations that are not running).
   function eligible(action: ValidationAction): string[] {
@@ -233,27 +243,6 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
         <p>Stations from the runtime collection and their connection status.</p>
       </div>
 
-      <div className="records-toolbar">
-        <select
-          className="select"
-          title="Project"
-          aria-label="Filter by project"
-          value={projectFilter}
-          onChange={(e) => setProjectFilter(e.target.value)}
-        >
-          <option value="">All projects</option>
-          {projects.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        {fetchedAt && (
-          <span className="field-label">Updated {fetchedAt.toLocaleTimeString([], { hourCycle: 'h23' })}</span>
-        )}
-        {error && <span className="field-label">Error: {error}</span>}
-      </div>
-
       <Toast message={message} onDismiss={dismissMessage} />
 
       {records === null ? (
@@ -266,17 +255,113 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
               <div className="stat-value">{records.length}</div>
             </div>
             <div className="stat-card">
-              <div className="stat-label">Connected</div>
+              <div className="stat-label">Online</div>
               <div className="stat-value">{alive}</div>
             </div>
             <div className="stat-card">
-              <div className="stat-label">Disconnected</div>
+              <div className="stat-label">Offline</div>
               <div className="stat-value">{records.length - alive}</div>
             </div>
           </div>
 
-          <section className="control-section" aria-label="Station control">
-            <h2 className="control-section-title">Station control</h2>
+          <div className="station-panels">
+            <section className="control-section" aria-label="Station list">
+              <div className="control-section-header">
+                <h2 className="control-section-title">Station list</h2>
+                {fetchedAt && (
+                  <span className="field-label" title={`Last updated ${fetchedAt.toLocaleTimeString([], { hourCycle: 'h23' })}`}>
+                    Updated {formatElapsed(fetchedAt.toISOString(), now)} ago
+                  </span>
+                )}
+              </div>
+              <div className="control-section-body">
+                <div className="control-group" role="group" aria-label="Project">
+                  <label className="field-label" htmlFor="station-project-filter">
+                    Project
+                  </label>
+                  <select
+                    id="station-project-filter"
+                    className="select"
+                    value={projectFilter}
+                    onChange={(e) => setProjectFilter(e.target.value)}
+                  >
+                    <option value="">All projects</option>
+                    {projects.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="control-group control-group-stacked" role="group" aria-label="Status filters">
+                  <label className="field-label check-option" title="Hide stations that are offline">
+                    <input
+                      type="checkbox"
+                      checked={onlineOnly}
+                      onChange={(e) => setOnlineOnly(e.target.checked)}
+                    />
+                    Show online only
+                  </label>
+                  <label className="field-label check-option" title="Show only stations that are working (validating)">
+                    <input
+                      type="checkbox"
+                      checked={workingOnly}
+                      onChange={(e) => setWorkingOnly(e.target.checked)}
+                    />
+                    Show working only
+                  </label>
+                </div>
+              </div>
+              {error && (
+                <p className="error" style={{ margin: '10px 0 0' }}>
+                  Error: {error}
+                </p>
+              )}
+            </section>
+
+            <section className="control-section" aria-label="Station control">
+              <div className="control-section-header">
+                <h2 className="control-section-title">Station control</h2>
+                <span className="field-label" title="Start, Stop and Terminate act on the selected stations">
+                  {selectedRecords.length} selected
+                </span>
+              </div>
+              <div className="control-section-body">
+                <div className="control-group" role="group" aria-label="Validation control">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    title="Start/continue validation"
+                    disabled={eligible('start').length === 0}
+                    onClick={() => runForSelected('start')}
+                  >
+                    Start
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    title="Pause validation"
+                    disabled={eligible('stop').length === 0}
+                    onClick={() => runForSelected('stop')}
+                  >
+                    Stop
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    title="Terminate validation"
+                    disabled={eligible('terminate').length === 0}
+                    onClick={() => runForSelected('terminate')}
+                  >
+                    Terminate
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section className="control-section" aria-label="Item selection">
+            <h2 className="control-section-title">Item selection</h2>
             <div className="control-section-body">
               <div className="control-group" role="group" aria-label="Selection">
                 <button
@@ -297,36 +382,9 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                 >
                   Unselect all
                 </button>
-                <span className="field-label">{selectedRecords.length} selected</span>
-              </div>
-              <div className="control-group" role="group" aria-label="Validation control">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  title="Start/continue validation"
-                  disabled={eligible('start').length === 0}
-                  onClick={() => runForSelected('start')}
-                >
-                  Start
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  title="Pause validation"
-                  disabled={eligible('stop').length === 0}
-                  onClick={() => runForSelected('stop')}
-                >
-                  Stop
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger"
-                  title="Terminate validation"
-                  disabled={eligible('terminate').length === 0}
-                  onClick={() => runForSelected('terminate')}
-                >
-                  Terminate
-                </button>
+                <span className="field-label">
+                  {selectedRecords.length} of {shown.length} selected
+                </span>
               </div>
             </div>
           </section>
@@ -345,12 +403,16 @@ export default function StationOverview({ onOpenStation }: StationOverviewProps)
                 </tr>
               </thead>
               <tbody>
-                {records.length === 0 ? (
+                {shown.length === 0 ? (
                   <tr>
-                    <td colSpan={7}>{projectFilter === '' ? 'No stations found in the runtime collection.' : `No stations for project ${projectFilter}.`}</td>
+                    <td colSpan={7}>{onlineOnly || workingOnly
+                      ? 'No stations match the list options.'
+                      : projectFilter === ''
+                        ? 'No stations found in the runtime collection.'
+                        : `No stations for project ${projectFilter}.`}</td>
                   </tr>
                 ) : (
-                  records.map((r) => {
+                  shown.map((r) => {
                     const id = getStationId(r)
                     // === true: on a lookup error the heartbeat stores an error string here.
                     const validating = r.is_validating === true
